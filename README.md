@@ -86,7 +86,7 @@ contributing our Tier0 conditionals as pieces needs Sven's call.
 
 ## Files
 
-- `Erdos936.lean` — scaffold root, intentionally empty (see its header).
+- `Erdos936.lean` — scaffold root, containing only a scaffold marker (see its header).
 - `research/936-TIER0-BRIDGE.md` — the Tier0 bridge, the finite↔cofinite
   step, and the port plan for trigger day.
 - `formalization.yaml` — DRAFT Palomar metadata (fill repo/commit on tap).
