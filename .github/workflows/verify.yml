@@ -1,0 +1,35 @@
+name: Verify Lean scaffold
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - name: Build
+        run: |
+          lake exe cache get
+          lake build
+      - name: No-sorry gate
+        run: |
+          if grep -rn "sorry" --include="*.lean" .; then
+            echo "SORRY found in Lean files"; exit 1
+          fi
+          echo "no sorry in Lean files"
+# NOTE: the full axiom audit (`#print axioms`, standard axioms only) lands
+# with the first proof (Challenge.lean / Solution.lean / comparator.json).
+# Until then the build + no-sorry gate is the whole check.

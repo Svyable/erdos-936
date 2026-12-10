@@ -1,0 +1,79 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+# DRAFT — not submitted. No theorems proved in this repo yet: the conditional
+# proofs live in Svyable/erdos-tier0-abc @ c86cba2 and the one missing lemma
+# is AbcAt (1/2). Fill in repository/commit once Sven taps the submission
+# (trigger day: Alpöge V2 effective abc). sorry_count 0 below means the repo
+# contains no proof content at all, NOT that the target is closed.
+version: "v0.4"
+
+project:
+  name: "Erdős Problem 936 quartet: n!±1 and 2^n±1 eventually not powerful"
+  description: >-
+    Lean 4 formalization of Erdős 936 in four variants: eventually
+    n!+1, n!−1, 2^n+1, 2^n−1 are not powerful. All four are proved
+    conditionally on AbcAt (1/2) in Svyable/erdos-tier0-abc
+    (erdos_936_factorial_plus/minus_of_abc, erdos_936_exp_plus/minus_of_abc);
+    this repo is the landing pad for the unconditional versions once
+    effective abc discharges AbcAt (1/2).
+  authors:
+    - "Sven Hardy Benson"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Sven Hardy Benson"
+
+classification:
+  arxiv: ["math.NT"]
+  msc2020: ["11A25", "11N25"]
+
+sources:
+  - title: "Erdős Problem 936"
+    authors:
+      - "Thomas Bloom"
+    id: "https://www.erdosproblems.com/936"
+    type: "web page"
+    location: "https://www.erdosproblems.com/936"
+    relationship: "background"
+    note: "Problem statement; the four variants are conjectures.io tasks."
+    author_endorsement: "not-contacted"
+  - title: "Conjectures.io Erdős 936 tasks"
+    id: "https://conjectures.io/problems/erdos936-erdos-936-variants-factorial-add-one"
+    type: "web page"
+    location: "https://conjectures.io/problems/erdos936-erdos-936-variants-factorial-add-one"
+    relationship: "background"
+    note: "Exact Lean statements (EventuallyNotPowerful) and live bounties; $7,951 quartet total at Dec 10 ~02:45 UTC (TAO floats)."
+    author_endorsement: "n/a"
+
+related_formalizations:
+  - id: "https://github.com/Svyable/erdos-tier0-abc"
+    relationship: "builds-on"
+    note: >-
+      Tier0/Conditionals.lean @ c86cba2 proves all four variants
+      conditionally on AbcAt (1/2), Lean-checked, standard axioms only.
+      This repo ports those theorems once the hypothesis is discharged.
+
+status:
+  scope: >-
+    GATED. Formalized (conditionally, in erdos-tier0-abc): finiteness of
+    n with n!±1 / 2^n±1 powerful, from AbcAt (1/2). Not formalized here:
+    anything — this repo holds no proof content until the AbcAt (1/2)
+    trigger lands.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Muse Spark"]
+      framework: "n/a"
+      tool_setup: "AI assistant used to draft and repair Lean proofs, checked with Lean and Lake"
+      cost:
+        wall_time: "not tracked"
+        spend_usd: "not tracked"
+        hardware: "not tracked"
+      prompting_notes: "n/a"
+  spend_usd: "not tracked"
+  notes: >-
+    The conditional arguments are classical abc-method (Cushing–Pascoe for
+    the factorial family). The human author chose the statements and audited
+    them against the sources.
