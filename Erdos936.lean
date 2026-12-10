@@ -7,5 +7,5 @@ lands, the four theorems port here, `Challenge.lean` / `Solution.lean` /
 `comparator.json` land with them, and the CI audit grows into the full
 axiom audit. -/
 
-/-- Scaffold marker: the first real content lands with the attack. -/
+/- Scaffold marker: the first real content lands with the attack. -/
 def Erdos936.scaffold : Unit := ()
