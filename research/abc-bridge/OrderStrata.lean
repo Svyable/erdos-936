@@ -54,7 +54,7 @@ lemma sq_dvd_plus_of_dvd_exponent {p n : ℕ} (hp : p.Prime) (hn : 0 < n)
     rintro rfl
     exact two_not_dvd_plus hn hd
   obtain ⟨k, rfl⟩ := hpn
-  haveI : Fact p.Prime := ⟨hp⟩
+  have : Fact p.Prime := ⟨hp⟩
   rw [mul_comm p k, pow_mul] at hd ⊢
   have hz := (ZMod.natCast_eq_zero_iff ((2 ^ k) ^ p + 1) p).mpr hd
   simp only [Nat.cast_add, Nat.cast_pow, Nat.cast_one, ZMod.pow_card] at hz
@@ -69,7 +69,9 @@ lemma sq_dvd_plus_of_dvd_exponent {p n : ℕ} (hp : p.Prime) (hn : 0 < n)
   rw [H]
   have h₁ := pow_dvd_iff_le_emultiplicity.mp (show p ^ 1 ∣ 2 ^ k + 1 by simpa using hkd)
   have h₂ := pow_dvd_iff_le_emultiplicity.mp (show p ^ 1 ∣ p by simp)
-  simpa using add_le_add h₁ h₂
+  calc
+    ((2 : ℕ) : ℕ∞) = 1 + 1 := by norm_num
+    _ ≤ _ := add_le_add h₁ h₂
 
 private lemma odd_prod (S : Finset ℕ) (hh : ∀ p ∈ S, Odd p) : Odd (∏ p ∈ S, p) := by
   classical
@@ -112,6 +114,7 @@ theorem infinite_nonWieferich_each_stratum
       simpa using Nat.mul_le_mul_right m hpow
     have hNk : N ≤ k := by dsimp [k]; omega
     exact hNk.trans (h₁.trans h₂)
+  apply hN n hnN
   intro p hp
   obtain ⟨hpp, hd, -⟩ := Nat.mem_primeFactors.mp hp
   by_contra hh
