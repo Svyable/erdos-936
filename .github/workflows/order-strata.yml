@@ -27,8 +27,9 @@ jobs:
           set -euo pipefail
           d="$RUNNER_TEMP/strata-oleans"
           mkdir -p "$d"
-          cd research/abc-bridge
           base_path="$(lake env printenv LEAN_PATH)"
+          base_path="$(python3 -c 'import os, sys; print(os.pathsep.join(os.path.abspath(p) for p in sys.argv[1].split(os.pathsep) if p))' "$base_path")"
+          cd research/abc-bridge
           LEAN_PATH="$base_path" lean -DwarningAsError=true -o "$d/AbcBridge.olean" AbcBridge.lean
           LEAN_PATH="$d:$base_path" lean -DwarningAsError=true OrderStrata.lean | tee "$d/audit.txt"
           python3 - "$d/audit.txt" <<'PY'
