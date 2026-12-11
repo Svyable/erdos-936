@@ -1,0 +1,49 @@
+name: Verify Erdős 936 exponent strata
+on:
+  pull_request:
+    paths:
+      - 'research/abc-bridge/**'
+      - '.github/workflows/order-strata.yml'
+      - 'lean-toolchain'
+      - 'lake-manifest.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - run: python3 research/abc-bridge/replay_order_strata.py
+      - run: lake exe cache get
+      - name: Check exact statements and transitive axioms
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/strata-oleans"
+          mkdir -p "$d"
+          cd research/abc-bridge
+          base_path="$(lake env printenv LEAN_PATH)"
+          LEAN_PATH="$base_path" lean --wfail -o "$d/AbcBridge.olean" AbcBridge.lean
+          LEAN_PATH="$d:$base_path" lean --wfail OrderStrata.lean | tee "$d/audit.txt"
+          python3 - "$d/audit.txt" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          report = Path(sys.argv[1]).read_text()
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          for decl in ("sq_dvd_plus_of_wieferich", "sq_dvd_plus_of_dvd_exponent",
+                       "infinite_nonWieferich_each_stratum"):
+              q = f"'Erdos936.OrderStrata.{decl}'"
+              m = re.search(re.escape(q) + r" depends on axioms: \[([^\]]*)\]", report)
+              if m:
+                  assert set(filter(None, map(str.strip, m.group(1).split(",")))) <= allowed, q
+              else:
+                  assert q + " does not depend on any axioms" in report, q
+          PY
