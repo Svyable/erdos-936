@@ -1,0 +1,45 @@
+name: Verify three arithmetic additivities
+on:
+  pull_request:
+    paths:
+      - 'research/abc-bridge/ThreeAdditivities.lean'
+      - 'research/abc-bridge/SparseDerivative.lean'
+      - 'research/abc-bridge/replay_three_additivities.py'
+      - '.github/workflows/three-additivities.yml'
+      - 'lean-toolchain'
+      - 'lake-manifest.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - name: Fetch pinned Mathlib imports
+        run: lake exe cache get Mathlib.Data.Nat.Factorization.Basic Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.NumberTheory.Primorial Mathlib.Data.Nat.ModEq Mathlib.Tactic.IntervalCases Mathlib.Tactic.LinearCombination Mathlib.Tactic.NormNum
+      - name: Check the exact source twice
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          lean --version
+          base="$(printf '%s:' "$PWD"/.lake/packages/*/.lake/build/lib/lean)"
+          for pass in 1 2; do
+            out="$(mktemp -d)"
+            git archive HEAD | tar -x -C "$out"
+            (
+              export LEAN_PATH="$out:$base"
+              cd "$out/research/abc-bridge"
+              lean -DwarningAsError=true -o "$out/SparseDerivative.olean" SparseDerivative.lean
+              lean -DwarningAsError=true ThreeAdditivities.lean | tee "$out/audit.txt"
+              python3 replay_three_additivities.py "$out/audit.txt"
+              python3 -O replay_three_additivities.py "$out/audit.txt"
+            )
+          done
