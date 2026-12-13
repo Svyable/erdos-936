@@ -40,8 +40,7 @@ theorem residue_cube {m : ℕ} (hm : m % 4 = 3) (h : m.Powerful) :
       have hlt : ¬ 3 ≤ m.factorization q :=
         fun he => hbad q hp h3 ((hp.pow_dvd_iff_le_factorization hm0).mpr he)
       have he : m.factorization q = 2 := by omega
-      rw [he, Nat.pow_mod, h3]
-      decide
+      rw [he, Nat.pow_mod, h3] <;> decide
   have H (s : Finset ℕ) :
       (∀ q ∈ s, q ^ m.factorization q % 4 = 1) →
         (∏ q ∈ s, q ^ m.factorization q) % 4 = 1 := by
@@ -50,8 +49,7 @@ theorem residue_cube {m : ℕ} (hm : m % 4 = 3) (h : m.Powerful) :
     | @insert a s ha ih =>
       intro hs
       rw [Finset.prod_insert ha, Nat.mul_mod, hs a (Finset.mem_insert_self _ _),
-        ih (fun b hb => hs b (Finset.mem_insert_of_mem hb))]
-      decide
+        ih (fun b hb => hs b (Finset.mem_insert_of_mem hb))] <;> decide
   have hprod := H m.primeFactors hf
   rw [← Nat.prod_primeFactors_pow_factorization hm0] at hprod
   omega
@@ -61,8 +59,7 @@ private theorem mersenne_residue {p : ℕ} (hp : p.Prime) :
   obtain ⟨j,hj⟩ : ∃ j : ℕ, p = j+2 := ⟨p-2,by have := hp.two_le; omega⟩
   rw [hj,pow_add]
   have hpos : 1 ≤ (2:ℕ)^j := Nat.one_le_two_pow
-  norm_num
-  omega
+  norm_num <;> omega
 
 /-- A prime factor of a Mersenne value at prime exponent p has p | q-1.
 The proof uses Fermat and the gcd identity, not a primitive-divisor premise. -/
