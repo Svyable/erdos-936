@@ -309,6 +309,7 @@ noncomputable def externalGood (n : ℕ) : Finset ℕ := by
 theorem externalGood_wieferich {n q : ℕ} (hq : q ∈ externalGood n) :
     q.Prime ∧ q^3 ∣ 2^(q-1)-1 ∧
       GoodIndex (orderOf (2:ZMod q)) ∧ orderOf (2:ZMod q) ∣ n := by
+  classical
   unfold externalGood at hq
   obtain ⟨ha,d,hd,hdn,hcube⟩ := mem_filter.mp hq
   unfold externalAll at ha
