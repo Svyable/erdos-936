@@ -103,7 +103,7 @@ theorem powerful_nonsquare_cube {m : ℕ} (hm : m ≠ 0)
   refine ⟨∏ q ∈ m.primeFactors,q, ?_⟩
   calc
     m = ∏ q ∈ m.primeFactors, q^m.factorization q :=
-      (Nat.prod_primeFactors_pow_factorization hm).symm
+      Nat.prod_primeFactors_pow_factorization hm
     _ = ∏ q ∈ m.primeFactors, q^2 := by
       apply Finset.prod_congr rfl
       intro q hq
@@ -177,7 +177,10 @@ theorem two_layer_nonsquare (k : ℕ) : Nonsquare (layer 2 k) := by
     let x : ℕ := 2^(2^k)
     have hx : 0 < x := by dsimp [x]; positivity
     have hv : layer 2 (k+1) = x^2+1 := by
-      simp [layer, Finset.sum_range_succ, pow_succ, pow_mul, x]
+      have he : (2 : ℕ)^(2^(k+1)) = x^2 := by
+        dsimp [x]
+        rw [pow_succ 2 k,pow_mul]
+      simp [layer, Finset.sum_range_succ, he] <;> ring
     apply square_gap (x:=x)
     · rw [hv]; omega
     · rw [hv]; nlinarith
