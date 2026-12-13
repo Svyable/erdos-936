@@ -37,7 +37,7 @@ theorem c_recurrence (n : ℕ) :
 theorem choose_neg_half (n : ℕ) :
     Ring.choose (-1/2 : ℚ) n = (-1)^n * c n := by
   induction n with
-  | zero => simp [Ring.choose_zero_right,c_zero]
+  | zero => simp [c_zero]
   | succ n ih =>
     have h := Ring.choose_smul_choose (-1/2 : ℚ) (n:=n+1) (k:=n) (by omega)
     rw [show n+1-n = 1 by omega, Ring.choose_one_right] at h
@@ -51,7 +51,7 @@ theorem choose_neg_half (n : ℕ) :
 
 theorem choose_neg_one (n : ℕ) :
     Ring.choose (-1 : ℚ) n = (-1)^n := by
-  rw [Ring.choose_neg', Ring.multichoose_one, zsmul_eq_mul, mul_one]
+  rw [Ring.choose_neg', Ring.multichoose_one, Units.smul_def, zsmul_eq_mul, mul_one]
   exact Int.cast_negOnePow_natCast n
 
 /-- The full convolution is constant, as an exact rational identity. -/
@@ -73,7 +73,7 @@ theorem convolution (n : ℕ) :
   exact (mul_left_cancel₀ (pow_ne_zero n (by norm_num : (-1:ℚ) ≠ 0)) (by simpa using h.symm))
 
 /-- Polynomial of the first m+1 normalized central binomial terms. -/
-noncomputable def trunc (m : ℕ) : ℚ[X] :=
+noncomputable def trunc (m : ℕ) : Polynomial ℚ :=
   PowerSeries.trunc (m+1) (PowerSeries.mk c)
 
 theorem trunc_coeff (m j : ℕ) :
