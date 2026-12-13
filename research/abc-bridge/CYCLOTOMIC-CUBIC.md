@@ -53,3 +53,36 @@ References:
 
 No priority claim. Exact-head Lean gate is separate from the
 written argument and arithmetic fixtures. No registry action.
+
+## Elementary replacement for Ljunggren on these dyadic layers
+
+For every odd p=2m+1>=3 and k>=1 put X=2^(p^k), D=4^m, and
+C=1+X+...+X^(2m). Then D|X and X>=2D. Define
+c_i=binom(2i,i)/4^i, P=sum_{i=0}^m c_i X^(m-i).
+The standard formal binomial identity (1-t)^(-1/2)^2=(1-t)^(-1)
+gives sum_{i=0}^j c_i c_(j-i)=1. All c_i are positive, and c_m<1.
+
+In P^2 the coefficients of X^(2m-j) equal 1 for j<=m; for
+m<j<=2m they are in [0,1], since the convolution is truncated.
+Therefore
+  0 <= C-P^2 <= sum_{i=0}^{m-1} X^i < X^m/(X-1).
+Also P>=X^m. Since D|X, all terms of P except the constant
+c_m are integers. Write P=A+b/D with A an integer and
+b=binom(2m,m), 0<b<D. Let S=D*P=D*A+b.
+Because X-1>D, the error bound gives
+  0 <= D^2*C-S^2 < D*X^m <= S < 2*S+1.
+Thus S^2 <= D^2*C < (S+1)^2, while D*A<S<D*(A+1).
+If C=y^2 then D*y is an integer between S and S+1, so D*y=S,
+which is impossible because S has remainder b mod D.
+This proves nonsquareness directly. For k=0, C=2^p-1 is 3 mod 4.
+For p=2, the elementary square-gap proof in Lean handles all k.
+
+This argument needs only the central-binomial convolution, finite sum
+coefficient comparison, and dyadic divisibility. No deep Diophantine
+theorem is required. The new Lean lemma scaled_square_gap is the
+integer-only terminal step; the general coefficient and remainder
+transport is still to be formalized. Mathlib's
+Data.Nat.Choose.Central supplies centralBinom_lt_four_pow and
+RingTheory.PowerSeries.Binomial supplies binomialSeries_add.
+Independent exact-integer tests construct S and check the two gap
+inequalities for every tested odd prime-power layer with k>=1.
