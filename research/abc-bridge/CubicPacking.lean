@@ -148,6 +148,8 @@ private theorem index_eq_of_prime {a b : LayerIndex} {q : ℕ}
     cases b with
     | mk r j =>
       obtain ⟨he,hk⟩ := common_layer_prime_unique ha hb hq hqa hqb
+      change p = r at he
+      change k = j at hk
       subst r
       subst j
       rfl
@@ -169,7 +171,7 @@ theorem threshold_packing {n : ℕ} (hn : n ≠ 0) (hpow : (2^n-1).Powerful)
   have hf (a : LayerIndex) (ha : a ∈ S) :
       (f a).Prime ∧ f a ∣ layer a.1 a.2 ∧
         (f a ∣ n ∨ (f a)^3 ∣ layer a.1 a.2) := by
-    simp only [f,dif_pos ha]
+    simp only [f,dite_eq_left ha]
     exact Classical.choose_spec (H a ha)
   have hinj : Set.InjOn f (↑S : Set LayerIndex) := by
     intro a ha b hb he
