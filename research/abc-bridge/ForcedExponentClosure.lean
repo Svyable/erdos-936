@@ -422,7 +422,7 @@ theorem eventual_iff_prime_and_rays :
         Classical.choose (hRay r p h.1 h.2.1 h.2.2) else 0
     have bad_spec (r p : ℕ) (hr : r ≠ 0) (hp : p.Prime) (hpr : p ∣ r) :
         ¬ (2 ^ Nat.lcm r (p ^ badIndex r p) - 1).Powerful := by
-      simpa only [badIndex, dif_pos (show r ≠ 0 ∧ p.Prime ∧ p ∣ r from ⟨hr, hp, hpr⟩)]
+      simpa only [badIndex, dite_eq_left (show r ≠ 0 ∧ p.Prime ∧ p ∣ r from ⟨hr, hp, hpr⟩)]
         using Classical.choose_spec (hRay r p hr hp hpr)
     let R := primorial B
     let K := ∑ r ∈ Finset.range (R + 1), ∑ p ∈ Finset.range B, badIndex r p
