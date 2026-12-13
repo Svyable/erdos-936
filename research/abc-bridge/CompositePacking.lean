@@ -226,6 +226,74 @@ theorem good_slot_unique {q a b : ℕ} (hq : q.Prime)
   · exact (primitive_order hq h hqa).symm.trans
       (primitive_order hq (fun hb => h (hslot.mpr hb)) hqb)
 
+theorem good_gt_one {d : ℕ} (hd : GoodIndex d) : 1 < d := by
+  rcases hd with ⟨h,_⟩ | ⟨p,k,hp,rfl⟩
+  · exact h
+  · have hle : p ≤ p^(k+1) :=
+      Nat.le_of_dvd (pow_pos hp.pos _) (dvd_pow_self p (by omega))
+    exact hp.one_lt.trans_le hle
+
+private theorem prime_ne_two_of_C {q d : ℕ} (hd : 1 < d) (hqc : q ∣ C d) :
+    q ≠ 2 := by
+  intro h
+  subst q
+  have hz := (ZMod.natCast_eq_zero_iff (C d) 2).mpr hqc
+  rw [eval_cast_C] at hz
+  have h2 : (2:ZMod 2) = 0 := by decide
+  rw [h2,← coeff_zero_eq_eval_zero,cyclotomic_coeff_zero _ hd] at hz
+  exact one_ne_zero hz
+
+private theorem order_dvd_pred {q : ℕ} (hq : q.Prime) (hq2 : q ≠ 2) :
+    orderOf (2:ZMod q) ∣ q-1 := by
+  let : Fact q.Prime := ⟨hq⟩
+  have hn : (2:ZMod q) ≠ 0 := by
+    intro hz
+    have hd := (ZMod.natCast_eq_zero_iff 2 q).mp hz
+    exact hq2 ((Nat.prime_dvd_prime_iff_eq hq Nat.prime_two).mp hd)
+  exact orderOf_dvd_of_pow_eq_one (ZMod.pow_card_sub_one_eq_one hn)
+
+/-- Any internal prime which pays for a layer must have a smaller
+prime also in the exponent support. Thus the least prime pays neither
+its primitive nor its imprimitive slot. -/
+theorem internal_requires_smaller {n d q : ℕ} (hd : GoodIndex d) (hdn : d ∣ n)
+    (hq : q.Prime) (hqc : q ∣ C d) :
+    ∃ r : ℕ, r.Prime ∧ r ∣ n ∧ r < q := by
+  have hq2 := prime_ne_two_of_C (good_gt_one hd) hqc
+  have ho := order_dvd_pred hq hq2
+  have hpos : 0 < orderOf (2:ZMod q) := Nat.pos_of_dvd_of_pos ho (by have := hq.two_le; omega)
+  have hne : orderOf (2:ZMod q) ≠ 1 := by
+    intro h
+    have h2 := orderOf_eq_one_iff.mp h
+    have hmod : 1 ≡ 2 [MOD q] :=
+      (ZMod.natCast_eq_natCast_iff 1 2 q).mp (by simpa using h2.symm)
+    have hdiv : q ∣ 1 := (Nat.modEq_iff_dvd' (by decide : 1 ≤ 2)).mp hmod
+    exact hq.ne_one (Nat.dvd_one.mp hdiv)
+  have hod : orderOf (2:ZMod q) ∣ d := by
+    by_cases hqd : q ∣ d
+    · rw [imprimitive_squarefree_order hq (good_imprimitive_squarefree hq hd hqd hqc) hqd hqc]
+      exact dvd_mul_left _ _
+    · rw [primitive_order hq hqd hqc]
+  obtain ⟨r,hr,hrd⟩ := Nat.exists_prime_and_dvd hne
+  have hlt : r < q := by
+    have hle := Nat.le_of_dvd (by have := hq.two_le; omega : 0 < q-1) (hrd.trans ho)
+    have hh := hq.two_le
+    omega
+  exact ⟨r,hr,hrd.trans (hod.trans hdn),hlt⟩
+
+/-- An external cube charged to a good index has exact order d and
+is genuinely a cubic Wieferich prime. -/
+theorem external_cube_wieferich {n d q : ℕ} (hd : GoodIndex d) (hdn : d ∣ n)
+    (hq : q.Prime) (hqn : ¬ q ∣ n) (hc : q^3 ∣ C d) :
+    orderOf (2:ZMod q) = d ∧ q^3 ∣ 2^(q-1)-1 := by
+  have hqc : q ∣ C d := (dvd_pow_self q (by decide : 3 ≠ 0)).trans hc
+  have ho := primitive_order hq (fun h => hqn (h.trans hdn)) hqc
+  have hdq : d ∣ q-1 := ho ▸ order_dvd_pred hq (prime_ne_two_of_C (good_gt_one hd) hqc)
+  have hD : d ≠ 0 := by have := good_gt_one hd; omega
+  have hC : C d ∣ 2^d-1 := by
+    rw [← C_prod hD]
+    exact dvd_prod_of_mem C (Nat.mem_divisors.mpr ⟨dvd_rfl,hD⟩)
+  exact ⟨ho,hc.trans (hC.trans (Nat.pow_sub_one_dvd_pow_sub_one 2 hdq))⟩
+
 /-- All external cubes, with no restriction on their order. -/
 noncomputable def externalAll (n : ℕ) : Finset ℕ := by
   classical
@@ -233,11 +301,16 @@ noncomputable def externalAll (n : ℕ) : Finset ℕ := by
 
 /-- Any finite family of nonsquare squarefree layers consumes distinct
 slots. Internal primes have two slots, external cubic primes only one. -/
-theorem combined_packing {n : ℕ} (hn : n ≠ 0)
+theorem combined_packing {n : ℕ} (hn1 : 1 < n)
     (hpow : (2^n-1).Powerful) (S : Finset ℕ)
     (hS : ∀ d ∈ S, GoodIndex d ∧ d ∣ n) :
-    S.card ≤ 2*n.primeFactors.card + (externalAll n).card := by
+    S.card ≤ 2*(n.primeFactors.card-1) + (externalAll n).card := by
   classical
+  have hn : n ≠ 0 := by omega
+  obtain ⟨p,hp,hpd⟩ := Nat.exists_prime_and_dvd (ne_of_gt hn1)
+  have hne : n.primeFactors.Nonempty := ⟨p,Nat.mem_primeFactors.mpr ⟨hp,hpd,hn⟩⟩
+  let a := n.primeFactors.min' hne
+  have ha : a ∈ n.primeFactors := min'_mem _ _
   have H (d : ℕ) (hd : d ∈ S) :
       ∃ q : ℕ, q.Prime ∧ q ∣ C d ∧ (q ∣ n ∨ q^3 ∣ C d) :=
     nonsquare_internal_or_cube hn (hS d hd).2 (good_nonsquare (hS d hd).1) hpow
@@ -258,7 +331,7 @@ theorem combined_packing {n : ℕ} (hn : n ≠ 0)
       by_cases h1 : f a ∣ a <;> by_cases h2 : f a ∣ b <;> simp_all
     exact good_slot_unique (hf a ha).1 (hS a ha).1 (hS b hb).1
       (hf a ha).2.1 hB.2.1 hslot
-  let I := n.primeFactors.product (univ : Finset Bool)
+  let I := (n.primeFactors.erase a).product (univ : Finset Bool)
   let E := (externalAll n).image (fun q => (q,false))
   have hsub : S.image slot ⊆ I ∪ E := by
     intro z hz
@@ -267,7 +340,10 @@ theorem combined_packing {n : ℕ} (hn : n ≠ 0)
     have hdn := (hS d hd).2
     by_cases hqn : f d ∣ n
     · apply mem_union_left
-      exact mem_product.mpr ⟨Nat.mem_primeFactors.mpr ⟨hp,hqn,hn⟩,mem_univ _⟩
+      obtain ⟨r,hr,hrd,hrlt⟩ := internal_requires_smaller (hS d hd).1 hdn hp hC
+      have hmin : a ≤ r := min'_le _ _ (Nat.mem_primeFactors.mpr ⟨hr,hrd,hn⟩)
+      exact mem_product.mpr ⟨mem_erase.mpr
+        ⟨ne_of_gt (hmin.trans_lt hrlt),Nat.mem_primeFactors.mpr ⟨hp,hqn,hn⟩⟩,mem_univ _⟩
     · have hc := hcase.resolve_left hqn
       have hdm := Nat.mem_divisors.mpr ⟨hdn,hn⟩
       have hM : (f d)^3 ∣ 2^n-1 := by
@@ -284,17 +360,17 @@ theorem combined_packing {n : ℕ} (hn : n ≠ 0)
       apply mem_union_right
       apply mem_image.mpr
       exact ⟨f d,hm,by simp [slot,hnot]⟩
-  have hI : I.card = 2*n.primeFactors.card := by
-    simp [I,Finset.card_product,mul_comm]
+  have hI : I.card = 2*(n.primeFactors.card-1) := by
+    simp [I,Finset.card_product,card_erase_of_mem ha,mul_comm]
   have hE : E.card ≤ (externalAll n).card := card_image_le
   have h := (card_le_card hsub).trans (card_union_le I E)
   rw [card_image_of_injOn hinj,hI] at h
   omega
 
-theorem squarefree_packing {n : ℕ} (hn : n ≠ 0)
+theorem squarefree_packing {n : ℕ} (hn : 1 < n)
     (hpow : (2^n-1).Powerful) (S : Finset ℕ)
     (hS : ∀ d ∈ S, 1 < d ∧ Squarefree d ∧ d ∣ n) :
-    S.card ≤ 2*n.primeFactors.card + (externalAll n).card :=
+    S.card ≤ 2*(n.primeFactors.card-1) + (externalAll n).card :=
   combined_packing hn hpow S (fun d hd => ⟨Or.inl ⟨(hS d hd).1,(hS d hd).2.1⟩,(hS d hd).2.2⟩)
 
 private theorem prod_primes_ne_zero (s : Finset ℕ)
@@ -331,7 +407,7 @@ number or distribution of cubic Wieferich primes. -/
 theorem combined_support_bound {n : ℕ} (hn : 1 < n) (hpow : (2^n-1).Powerful) :
     (2^n.primeFactors.card - 1) +
       (∑ p ∈ n.primeFactors, (n.factorization p - 1)) ≤
-      2*n.primeFactors.card + (externalAll n).card := by
+      2*(n.primeFactors.card-1) + (externalAll n).card := by
   classical
   have hn0 : n ≠ 0 := by omega
   let P := n.primeFactors.powerset.erase ∅
@@ -416,13 +492,13 @@ theorem combined_support_bound {n : ℕ} (hn : 1 < n) (hpow : (2^n-1).Powerful) 
     · exact ⟨Or.inl ⟨(hS d h).1,(hS d h).2.1⟩,(hS d h).2.2⟩
     · obtain ⟨a,ha,rfl⟩ := mem_image.mp h
       exact ⟨Or.inr ⟨a.1,a.2,(hL a ha).1,rfl⟩,(hL a ha).2.2⟩
-  have h := combined_packing hn0 hpow _ hgood
+  have h := combined_packing hn hpow _ hgood
   rw [card_union_eq_card_add_card.mpr hdis,hcard,hLcard] at h
   exact h
 
 theorem exponential_support_bound {n : ℕ} (hn : 1 < n) (hpow : (2^n-1).Powerful) :
     2^n.primeFactors.card - 1 ≤
-      2*n.primeFactors.card + (externalAll n).card := by
+      2*(n.primeFactors.card-1) + (externalAll n).card := by
   have h := combined_support_bound hn hpow
   omega
 
@@ -439,6 +515,8 @@ theorem exponential_support_bound {n : ℕ} (hn : 1 < n) (hpow : (2^n-1).Powerfu
 #print axioms good_nonsquare
 #print axioms good_imprimitive_squarefree
 #print axioms good_slot_unique
+#print axioms internal_requires_smaller
+#print axioms external_cube_wieferich
 #print axioms combined_packing
 #print axioms squarefree_packing
 #print axioms combined_support_bound
