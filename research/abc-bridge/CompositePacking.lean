@@ -328,8 +328,9 @@ private theorem radical_dvd {n : ℕ} (hn : n ≠ 0) :
 
 /-- Exponential-in-support lower bound, with no assumption about the
 number or distribution of cubic Wieferich primes. -/
-theorem exponential_support_bound {n : ℕ} (hn : 1 < n) (hpow : (2^n-1).Powerful) :
-    2^n.primeFactors.card - 1 ≤
+theorem combined_support_bound {n : ℕ} (hn : 1 < n) (hpow : (2^n-1).Powerful) :
+    (2^n.primeFactors.card - 1) +
+      (∑ p ∈ n.primeFactors, (n.factorization p - 1)) ≤
       2*n.primeFactors.card + (externalAll n).card := by
   classical
   have hn0 : n ≠ 0 := by omega
@@ -359,8 +360,71 @@ theorem exponential_support_bound {n : ℕ} (hn : 1 < n) (hpow : (2^n-1).Powerfu
       (dvd_prod_of_mem id hps)
     exact ⟨(hp s hs p hps).one_lt.trans_le hle,squarefree_prod_primes s (hp s hs),
       (prod_dvd_prod_of_subset _ _ _ hsub).trans (radical_dvd hn0)⟩
-  have h := squarefree_packing hn0 hpow _ hS
-  rwa [hcard] at h
+  let L := n.primeFactors.sigma (fun p => (range (n.factorization p)).erase 0)
+  let F : Erdos936.CubicPacking.LayerIndex → ℕ := Erdos936.CubicPacking.indexOrder
+  have hL (a : Erdos936.CubicPacking.LayerIndex) (ha : a ∈ L) :
+      a.1.Prime ∧ 0 < a.2 ∧ F a ∣ n := by
+    obtain ⟨hm,hk⟩ := mem_sigma.mp ha
+    have hP := Nat.prime_of_mem_primeFactors hm
+    exact ⟨hP, Nat.pos_of_ne_zero (mem_erase.mp hk).1,
+      (hP.pow_dvd_iff_le_factorization hn0).mpr (mem_range.mp (mem_erase.mp hk).2)⟩
+  have hinj : Set.InjOn F (↑L : Set Erdos936.CubicPacking.LayerIndex) := by
+    intro a ha b hb he
+    have hpa := (hL a ha).1
+    have hpb := (hL b hb).1
+    cases a with
+    | mk p k =>
+      cases b with
+      | mk r j =>
+        change p.Prime at hpa
+        change r.Prime at hpb
+        change p^(k+1) = r^(j+1) at he
+        have hpdiv : p ∣ p^(k+1) := dvd_pow_self _ (by omega)
+        rw [he] at hpdiv
+        have hpr := (Nat.prime_dvd_prime_iff_eq hpa hpb).mp (hpa.dvd_of_dvd_pow hpdiv)
+        subst r
+        have hkj : k=j := by
+          rcases lt_trichotomy k j with h|h|h
+          · exact False.elim ((Nat.pow_lt_pow_right hpa.one_lt (show k+1 < j+1 by omega)).ne he)
+          · exact h
+          · exact False.elim ((Nat.pow_lt_pow_right hpa.one_lt (show j+1 < k+1 by omega)).ne he.symm)
+        subst j
+        rfl
+  have hLcard : (L.image F).card = ∑ p ∈ n.primeFactors, (n.factorization p - 1) := by
+    rw [card_image_of_injOn hinj]
+    unfold L
+    rw [card_sigma]
+    apply sum_congr rfl
+    intro p hp
+    have hpos := (Nat.prime_of_mem_primeFactors hp).factorization_pos_of_dvd hn0
+      (Nat.dvd_of_mem_primeFactors hp)
+    rw [card_erase_of_mem (mem_range.mpr hpos),card_range]
+  have hdis : Disjoint (P.image g) (L.image F) := by
+    apply disjoint_left.mpr
+    intro d hd he
+    obtain ⟨a,ha,rfl⟩ := mem_image.mp he
+    have hs := (hS (F a) hd).2.1
+    have ha' := hL a ha
+    have hdiv : a.1^2 ∣ F a := by
+      unfold F Erdos936.CubicPacking.indexOrder
+      exact pow_dvd_pow _ (by omega)
+    exact (Nat.squarefree_iff_prime_squarefree.mp hs a.1 ha'.1)
+      (by simpa [pow_two] using hdiv)
+  have hgood : ∀ d ∈ P.image g ∪ L.image F, GoodIndex d ∧ d ∣ n := by
+    intro d hd
+    rcases mem_union.mp hd with h|h
+    · exact ⟨Or.inl ⟨(hS d h).1,(hS d h).2.1⟩,(hS d h).2.2⟩
+    · obtain ⟨a,ha,rfl⟩ := mem_image.mp h
+      exact ⟨Or.inr ⟨a.1,a.2,(hL a ha).1,rfl⟩,(hL a ha).2.2⟩
+  have h := combined_packing hn0 hpow _ hgood
+  rw [card_union_eq_card_add_card.mpr hdis,hcard,hLcard] at h
+  exact h
+
+theorem exponential_support_bound {n : ℕ} (hn : 1 < n) (hpow : (2^n-1).Powerful) :
+    2^n.primeFactors.card - 1 ≤
+      2*n.primeFactors.card + (externalAll n).card := by
+  have h := combined_support_bound hn hpow
+  omega
 
 #print axioms C_prod
 #print axioms squarefree_C_mod_four
@@ -377,5 +441,6 @@ theorem exponential_support_bound {n : ℕ} (hn : 1 < n) (hpow : (2^n-1).Powerfu
 #print axioms good_slot_unique
 #print axioms combined_packing
 #print axioms squarefree_packing
+#print axioms combined_support_bound
 #print axioms exponential_support_bound
 end Erdos936.CompositePacking
