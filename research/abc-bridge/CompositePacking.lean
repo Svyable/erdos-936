@@ -186,6 +186,7 @@ prime-power layer definition. -/
 theorem C_prime_power {p k : ℕ} (hp : p.Prime) :
     C (p^(k+1)) = Erdos936.CyclotomicCubic.layer p k := by
   apply Int.ofNat.inj
+  change (C (p^(k+1)) : ℤ) = (Erdos936.CyclotomicCubic.layer p k : ℤ)
   rw [cast_C,cyclotomic_prime_pow_eq_geom_sum hp]
   simp [Erdos936.CyclotomicCubic.layer,eval_finsetSum]
 
