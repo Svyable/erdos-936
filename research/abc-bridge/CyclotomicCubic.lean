@@ -60,7 +60,7 @@ theorem layer_coprime_old {p k : ℕ} (hp : p.Prime) :
     (layer p k).Coprime (2^(p^k)-1) := by
   apply Nat.coprime_of_dvd'
   intro q hq hqd hold
-  exact layer_prime_not_old hp hq hqd hold
+  exact False.elim (layer_prime_not_old hp hq hqd hold)
 
 /-- Every prime factor of the layer has full prime-power order; the
 divisibility formulation here suffices for every subsequent argument. -/
@@ -89,9 +89,9 @@ theorem layer_order_dvd_pred {p k q : ℕ} (hp : p.Prime) (hq : q.Prime)
 
 theorem layer_prime_gt_order {p k q : ℕ} (hp : p.Prime) (hq : q.Prime)
     (hqd : q ∣ layer p k) : p^(k+1) < q := by
-  have h := Nat.le_of_dvd (by have := hq.two_le; omega : 0 < q-1)
-    (layer_order_dvd_pred hp hq hqd)
-  omega
+  have hpos : 0 < q-1 := by have := hq.two_le; omega
+  have h : p^(k+1) ≤ q-1 := Nat.le_of_dvd hpos (layer_order_dvd_pred hp hq hqd)
+  exact lt_of_le_of_lt h (by have := hq.two_le; omega)
 
 /-- Powerful numbers that are not squares must contain a prime cube. -/
 theorem powerful_nonsquare_cube {m : ℕ} (hm : m ≠ 0)
@@ -203,7 +203,7 @@ theorem two_layer_nonsquare (k : ℕ) : Nonsquare (layer 2 k) := by
       have he : (2 : ℕ)^(2^(k+1)) = x^2 := by
         dsimp [x]
         rw [pow_succ 2 k,pow_mul]
-      simp [layer, Finset.sum_range_succ, he] <;> ring
+      simp [layer, Finset.sum_range_succ, he]; ring
     apply square_gap (x:=x)
     · rw [hv]; omega
     · rw [hv]; nlinarith
@@ -213,7 +213,7 @@ theorem three_layer_nonsquare (k : ℕ) : Nonsquare (layer 3 k) := by
   let x : ℕ := 2^(3^k)
   have hx : 0 < x := by dsimp [x]; positivity
   have hv : layer 3 k = x^2+x+1 := by
-    simp [layer, Finset.sum_range_succ,x] <;> ring
+    simp [layer, Finset.sum_range_succ,x]; ring
   apply square_gap (x:=x)
   · rw [hv]; omega
   · rw [hv]; nlinarith
@@ -221,7 +221,7 @@ theorem three_layer_nonsquare (k : ℕ) : Nonsquare (layer 3 k) := by
 /-- Exact finite bound for the minus branch, assuming a bound on cubic
 Wieferich primes and the classical nonsquare-repunit input. The latter is
 a named premise, not an imported or hidden proof. -/
-theorem exponent_dvd_factorial_of_bounded_cubic (B : ℕ) (hB : 2 ≤ B)
+theorem exponent_dvd_factorial_of_bounded_cubic (B : ℕ) (_hB : 2 ≤ B)
     (hc : ∀ q : ℕ, q.Prime → B < q → ¬ q^3 ∣ 2^(q-1)-1)
     (hNS : ∀ p k : ℕ, p.Prime → Nonsquare (layer p k))
     {n : ℕ} (hn : 1 < n) (h : (2^n-1).Powerful) : n ∣ B.factorial := by
