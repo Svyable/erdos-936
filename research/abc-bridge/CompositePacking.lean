@@ -175,6 +175,137 @@ theorem squarefree_internal_or_cube {n d : ℕ} (hn : n ≠ 0) (hd : d ∣ n)
       (C_pos d).ne' hP (squarefree_C_nonsquare hd1 hs)
     exact ⟨q,hq,(dvd_pow_self _ (by decide : 3 ≠ 0)).trans hcube,Or.inr hcube⟩
 
+/-- All external cubes, with no restriction on their order. -/
+noncomputable def externalAll (n : ℕ) : Finset ℕ := by
+  classical
+  exact (2^n-1).primeFactors.filter (fun q => ¬ q ∣ n ∧ q^3 ∣ 2^n-1)
+
+/-- Any finite family of nonsquare squarefree layers consumes distinct
+slots. Internal primes have two slots, external cubic primes only one. -/
+theorem squarefree_packing {n : ℕ} (hn : n ≠ 0)
+    (hpow : (2^n-1).Powerful) (S : Finset ℕ)
+    (hS : ∀ d ∈ S, 1 < d ∧ Squarefree d ∧ d ∣ n) :
+    S.card ≤ 2*n.primeFactors.card + (externalAll n).card := by
+  classical
+  have H (d : ℕ) (hd : d ∈ S) :
+      ∃ q : ℕ, q.Prime ∧ q ∣ C d ∧ (q ∣ n ∨ q^3 ∣ C d) :=
+    squarefree_internal_or_cube hn (hS d hd).2.2 (hS d hd).1
+      (hS d hd).2.1 hpow
+  let f : ℕ → ℕ := fun d => if hd : d ∈ S then Classical.choose (H d hd) else 0
+  have hf (d : ℕ) (hd : d ∈ S) :
+      (f d).Prime ∧ f d ∣ C d ∧ (f d ∣ n ∨ (f d)^3 ∣ C d) := by
+    simp only [f,dite_eq_left hd]
+    exact Classical.choose_spec (H d hd)
+  let slot : ℕ → ℕ × Bool := fun d => (f d,decide (f d ∣ d))
+  have hinj : Set.InjOn slot (↑S : Set ℕ) := by
+    intro a ha b hb he
+    have hq : f a = f b := congrArg Prod.fst he
+    have hB := hf b hb
+    rw [← hq] at hB
+    have hbool : decide (f a ∣ a) = decide (f b ∣ b) := congrArg Prod.snd he
+    rw [← hq] at hbool
+    have hslot : (f a ∣ a) ↔ (f a ∣ b) := by
+      by_cases h1 : f a ∣ a <;> by_cases h2 : f a ∣ b <;> simp_all
+    exact squarefree_slot_unique (hf a ha).1 (hS a ha).2.1 (hS b hb).2.1
+      (hf a ha).2.1 hB.2.1 hslot
+  let I := n.primeFactors.product (univ : Finset Bool)
+  let E := (externalAll n).image (fun q => (q,false))
+  have hsub : S.image slot ⊆ I ∪ E := by
+    intro z hz
+    obtain ⟨d,hd,rfl⟩ := mem_image.mp hz
+    obtain ⟨hp,hC,hcase⟩ := hf d hd
+    have hdn := (hS d hd).2.2
+    by_cases hqn : f d ∣ n
+    · apply mem_union_left
+      exact mem_product.mpr ⟨Nat.mem_primeFactors.mpr ⟨hp,hqn,hn⟩,mem_univ _⟩
+    · have hc := hcase.resolve_left hqn
+      have hdm := Nat.mem_divisors.mpr ⟨hdn,hn⟩
+      have hM : (f d)^3 ∣ 2^n-1 := by
+        rw [← C_prod hn]
+        exact hc.trans (dvd_prod_of_mem C hdm)
+      have hM0 : (2^n-1 : ℕ) ≠ 0 := by
+        have h := Nat.lt_two_pow_self (n:=n)
+        omega
+      have hm : f d ∈ externalAll n := by
+        unfold externalAll
+        exact mem_filter.mpr ⟨Nat.mem_primeFactors.mpr
+          ⟨hp,(dvd_pow_self _ (by decide : 3 ≠ 0)).trans hM,hM0⟩,hqn,hM⟩
+      have hnot : ¬ f d ∣ d := fun h => hqn (h.trans hdn)
+      apply mem_union_right
+      apply mem_image.mpr
+      exact ⟨f d,hm,by simp [slot,hnot]⟩
+  have hI : I.card = 2*n.primeFactors.card := by
+    simp [I,Finset.card_product,mul_comm]
+  have hE : E.card ≤ (externalAll n).card := card_image_le
+  have h := (card_le_card hsub).trans (card_union_le I E)
+  rw [card_image_of_injOn hinj,hI] at h
+  omega
+
+private theorem prod_primes_ne_zero (s : Finset ℕ)
+    (hs : ∀ p ∈ s, p.Prime) : (∏ p ∈ s,p) ≠ 0 :=
+  (Finset.prod_pos (fun p hp => (hs p hp).pos)).ne'
+
+private theorem squarefree_prod_primes (s : Finset ℕ) (hs : ∀ p ∈ s,p.Prime) :
+    Squarefree (∏ p ∈ s,p) := by
+  induction s using Finset.induction_on with
+  | empty => simp
+  | @insert p s hp ih =>
+    have hP := hs p (mem_insert_self _ _)
+    have hs' : ∀ q ∈ s,q.Prime := fun q hq => hs q (mem_insert_of_mem hq)
+    have hpf : (∏ q ∈ s,q).primeFactors = s := Nat.primeFactors_prod hs'
+    have hnot : ¬ p ∣ ∏ q ∈ s,q := by
+      intro h
+      apply hp
+      rw [← hpf]
+      exact Nat.mem_primeFactors.mpr ⟨hP,h,prod_primes_ne_zero s hs'⟩
+    rw [prod_insert hp]
+    exact (Nat.squarefree_mul (hP.coprime_iff_not_dvd.mpr hnot)).mpr
+      ⟨hP.squarefree,ih hs'⟩
+
+private theorem radical_dvd {n : ℕ} (hn : n ≠ 0) :
+    (∏ p ∈ n.primeFactors,p) ∣ n := by
+  conv_rhs => rw [Nat.prod_primeFactors_pow_factorization hn]
+  apply Finset.prod_dvd_prod_of_dvd
+  intro p hp
+  exact dvd_pow_self p ((Nat.prime_of_mem_primeFactors hp).factorization_pos_of_dvd
+    hn (Nat.dvd_of_mem_primeFactors hp)).ne'
+
+/-- Exponential-in-support lower bound, with no assumption about the
+number or distribution of cubic Wieferich primes. -/
+theorem exponential_support_bound {n : ℕ} (hn : 1 < n) (hpow : (2^n-1).Powerful) :
+    2^n.primeFactors.card - 1 ≤
+      2*n.primeFactors.card + (externalAll n).card := by
+  classical
+  have hn0 : n ≠ 0 := by omega
+  let P := n.primeFactors.powerset.erase ∅
+  let g : Finset ℕ → ℕ := fun s => ∏ p ∈ s,p
+  have hp (s : Finset ℕ) (hs : s ∈ P) : ∀ p ∈ s,p.Prime := by
+    intro p hm
+    exact Nat.prime_of_mem_primeFactors
+      ((mem_powerset.mp (mem_erase.mp hs).2) hm)
+  have hi : Set.InjOn g (↑P : Set (Finset ℕ)) := by
+    intro a ha b hb he
+    have h1 : (g a).primeFactors = a := Nat.primeFactors_prod (hp a ha)
+    have h2 : (g b).primeFactors = b := Nat.primeFactors_prod (hp b hb)
+    rw [he] at h1
+    exact h1.symm.trans h2
+  have hcard : (P.image g).card = 2^n.primeFactors.card-1 := by
+    rw [card_image_of_injOn hi]
+    simp [P,card_erase_of_mem (show (∅:Finset ℕ) ∈ n.primeFactors.powerset by simp),
+      card_powerset]
+  have hS : ∀ d ∈ P.image g, 1 < d ∧ Squarefree d ∧ d ∣ n := by
+    intro d hd
+    obtain ⟨s,hs,rfl⟩ := mem_image.mp hd
+    have hsub := mem_powerset.mp (mem_erase.mp hs).2
+    have hne : s.Nonempty := nonempty_iff_ne_empty.mpr (mem_erase.mp hs).1
+    obtain ⟨p,hps⟩ := hne
+    have hle : p ≤ g s := Nat.le_of_dvd (Nat.pos_of_ne_zero (prod_primes_ne_zero s (hp s hs)))
+      (dvd_prod_of_mem id hps)
+    exact ⟨(hp s hs p hps).one_lt.trans_le hle,squarefree_prod_primes s (hp s hs),
+      (prod_dvd_prod_of_subset _ _ _ hsub).trans (radical_dvd hn0)⟩
+  have h := squarefree_packing hn0 hpow _ hS
+  rwa [hcard] at h
+
 #print axioms C_prod
 #print axioms squarefree_C_mod_four
 #print axioms squarefree_C_nonsquare
@@ -183,4 +314,6 @@ theorem squarefree_internal_or_cube {n d : ℕ} (hn : n ≠ 0) (hd : d ∣ n)
 #print axioms squarefree_slot_unique
 #print axioms external_square
 #print axioms squarefree_internal_or_cube
+#print axioms squarefree_packing
+#print axioms exponential_support_bound
 end Erdos936.CompositePacking
