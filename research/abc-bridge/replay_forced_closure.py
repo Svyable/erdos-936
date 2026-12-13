@@ -1,5 +1,9 @@
 """Independent exact-integer checks of the local and closure identities."""
-from math import gcd, lcm
+from math import lcm
+
+def require(condition):
+    if not condition:
+        raise AssertionError('closure replay check failed')
 
 def prime_factors(n):
     out = []
@@ -33,31 +37,31 @@ for n in range(1, 181):
             value = 2**n + sign
             if value % q == 0:
                 hits += 1
-                assert valuation(value,q) == valuation(2**(q-1)-1,q) + valuation(n,q)
-                assert (value % (q*q) == 0) == (n % q == 0 or pow(2,q-1,q*q) == 1)
+                require(valuation(value,q) == valuation(2**(q-1)-1,q) + valuation(n,q))
+                require((value % (q*q) == 0) == (n % q == 0 or pow(2,q-1,q*q) == 1))
             checks += 1
 steps = {n:step(n) for n in range(1, 41)}
 monotone = 0
 for d in steps:
     N = 2**d-1
-    assert steps[d] % d == 0
-    assert (steps[d] == d) == all(N % (p*p) == 0 for p in prime_factors(N))
+    require(steps[d] % d == 0)
+    require((steps[d] == d) == all(N % (p*p) == 0 for p in prime_factors(N)))
     for n in steps:
         if n % d == 0:
-            assert steps[n] % steps[d] == 0
+            require(steps[n] % steps[d] == 0)
             monotone += 1
-assert steps[1] == 1 and steps[2] == 6 and steps[3] == 21
-assert steps[6] == 42
-assert steps[7] == 889
+require(steps[1] == 1 and steps[2] == 6 and steps[3] == 21)
+require(steps[6] == 42)
+require(steps[7] == 889)
 # Independent Lucas-Lehmer recurrence, not a primality assumption.
 M = 2**127-1
 s = 4
 for _ in range(125):
     s = (s*s - 2) % M
-assert s == 0
-assert 2**3-1 == 7 and 2**7-1 == 127
-assert 2**3+1 == 9
+require(s == 0)
+require(2**3-1 == 7 and 2**7-1 == 127)
+require(2**3+1 == 9)
 # Ordinary divisor closure fails: 3 is simple at exponent 2, squared at 6.
-assert valuation(2**2-1,3) == 1 and valuation(2**6-1,3) == 2
+require(valuation(2**2-1,3) == 1 and valuation(2**6-1,3) == 2)
 print(f"Independent replay: {checks} signed prime/exponent checks, {hits} divisor hits, "
       f"{len(steps)} exact closure steps, {monotone} divisibility comparisons, M127 residue zero")
