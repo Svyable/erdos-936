@@ -299,12 +299,67 @@ noncomputable def externalAll (n : ℕ) : Finset ℕ := by
   classical
   exact (2^n-1).primeFactors.filter (fun q => ¬ q ∣ n ∧ q^3 ∣ 2^n-1)
 
+/-- The actual reservoir needed by the packing theorem. An external
+cube must occur in a good-order layer of the same exponent. -/
+noncomputable def externalGood (n : ℕ) : Finset ℕ := by
+  classical
+  exact (externalAll n).filter
+    (fun q => ∃ d : ℕ, GoodIndex d ∧ d ∣ n ∧ q^3 ∣ C d)
+
+theorem externalGood_wieferich {n q : ℕ} (hq : q ∈ externalGood n) :
+    q.Prime ∧ q^3 ∣ 2^(q-1)-1 ∧
+      GoodIndex (orderOf (2:ZMod q)) ∧ orderOf (2:ZMod q) ∣ n := by
+  unfold externalGood at hq
+  obtain ⟨ha,d,hd,hdn,hcube⟩ := mem_filter.mp hq
+  unfold externalAll at ha
+  obtain ⟨hm,hnot,_⟩ := mem_filter.mp ha
+  have hp := Nat.prime_of_mem_primeFactors hm
+  obtain ⟨ho,hW⟩ := external_cube_wieferich hd hdn hp hnot hcube
+  exact ⟨hp,hW,ho.symm ▸ hd,ho.symm ▸ hdn⟩
+
+/-- Internal prime q can only pay for an index at most q*(q-1).
+Primitive and imprimitive cases are both included. -/
+theorem internal_index_capacity {d q : ℕ} (hd : GoodIndex d)
+    (hq : q.Prime) (hqc : q ∣ C d) : d ≤ q*(q-1) := by
+  have hq2 := prime_ne_two_of_C (good_gt_one hd) hqc
+  have hpos : 0 < q-1 := by have := hq.two_le; omega
+  have hle : orderOf (2:ZMod q) ≤ q-1 :=
+    Nat.le_of_dvd hpos (order_dvd_pred hq hq2)
+  by_cases hqd : q ∣ d
+  · rw [imprimitive_squarefree_order hq (good_imprimitive_squarefree hq hd hqd hqc) hqd hqc]
+    exact Nat.mul_le_mul_left _ hle
+  · rw [← primitive_order hq hqd hqc]
+    exact hle.trans (by have := hq.two_le; nlinarith)
+
+/-- Every good index above the square of the prime support bound
+forces an external cubic Wieferich prime larger than the full index. -/
+theorem large_index_forces_large_cube {n d P : ℕ} (hn : n ≠ 0)
+    (hpow : (2^n-1).Powerful) (hd : GoodIndex d) (hdn : d ∣ n)
+    (hmax : ∀ r : ℕ, r.Prime → r ∣ n → r ≤ P)
+    (hlarge : P*(P-1) < d) :
+    ∃ q : ℕ, q.Prime ∧ d < q ∧ ¬ q ∣ n ∧
+      q^3 ∣ C d ∧ q^3 ∣ 2^(q-1)-1 := by
+  obtain ⟨q,hq,hC,hcase⟩ := nonsquare_internal_or_cube hn hdn (good_nonsquare hd) hpow
+  have hnot : ¬ q ∣ n := by
+    intro hqn
+    have hle := hmax q hq hqn
+    have hcap := internal_index_capacity hd hq hC
+    have hmul : q*(q-1) ≤ P*(P-1) :=
+      Nat.mul_le_mul hle (Nat.sub_le_sub_right hle _)
+    exact (not_lt_of_ge (hcap.trans hmul)) hlarge
+  have hc := hcase.resolve_left hnot
+  obtain ⟨ho,hW⟩ := external_cube_wieferich hd hdn hq hnot hc
+  have hpos : 0 < q-1 := by have := hq.two_le; omega
+  have hD : d ≤ q-1 := Nat.le_of_dvd hpos
+    (ho ▸ order_dvd_pred hq (prime_ne_two_of_C (good_gt_one hd) hC))
+  exact ⟨q,hq,lt_of_le_of_lt hD (by have := hq.two_le; omega),hnot,hc,hW⟩
+
 /-- Any finite family of nonsquare squarefree layers consumes distinct
 slots. Internal primes have two slots, external cubic primes only one. -/
 theorem combined_packing {n : ℕ} (hn1 : 1 < n)
     (hpow : (2^n-1).Powerful) (S : Finset ℕ)
     (hS : ∀ d ∈ S, GoodIndex d ∧ d ∣ n) :
-    S.card ≤ 2*(n.primeFactors.card-1) + (externalAll n).card := by
+    S.card ≤ 2*(n.primeFactors.card-1) + (externalGood n).card := by
   classical
   have hn : n ≠ 0 := by omega
   obtain ⟨p,hp,hpd⟩ := Nat.exists_prime_and_dvd (ne_of_gt hn1)
@@ -332,7 +387,7 @@ theorem combined_packing {n : ℕ} (hn1 : 1 < n)
     exact good_slot_unique (hf a ha).1 (hS a ha).1 (hS b hb).1
       (hf a ha).2.1 hB.2.1 hslot
   let I := (n.primeFactors.erase a).product (univ : Finset Bool)
-  let E := (externalAll n).image (fun q => (q,false))
+  let E := (externalGood n).image (fun q => (q,false))
   have hsub : S.image slot ⊆ I ∪ E := by
     intro z hz
     obtain ⟨d,hd,rfl⟩ := mem_image.mp hz
@@ -359,10 +414,13 @@ theorem combined_packing {n : ℕ} (hn1 : 1 < n)
       have hnot : ¬ f d ∣ d := fun h => hqn (h.trans hdn)
       apply mem_union_right
       apply mem_image.mpr
-      exact ⟨f d,hm,by simp [slot,hnot]⟩
+      have hgood : f d ∈ externalGood n := by
+        unfold externalGood
+        exact mem_filter.mpr ⟨hm,d,(hS d hd).1,hdn,hc⟩
+      exact ⟨f d,hgood,by simp [slot,hnot]⟩
   have hI : I.card = 2*(n.primeFactors.card-1) := by
     simp [I,Finset.card_product,card_erase_of_mem ha,mul_comm]
-  have hE : E.card ≤ (externalAll n).card := card_image_le
+  have hE : E.card ≤ (externalGood n).card := card_image_le
   have h := (card_le_card hsub).trans (card_union_le I E)
   rw [card_image_of_injOn hinj,hI] at h
   omega
@@ -370,7 +428,7 @@ theorem combined_packing {n : ℕ} (hn1 : 1 < n)
 theorem squarefree_packing {n : ℕ} (hn : 1 < n)
     (hpow : (2^n-1).Powerful) (S : Finset ℕ)
     (hS : ∀ d ∈ S, 1 < d ∧ Squarefree d ∧ d ∣ n) :
-    S.card ≤ 2*(n.primeFactors.card-1) + (externalAll n).card :=
+    S.card ≤ 2*(n.primeFactors.card-1) + (externalGood n).card :=
   combined_packing hn hpow S (fun d hd => ⟨Or.inl ⟨(hS d hd).1,(hS d hd).2.1⟩,(hS d hd).2.2⟩)
 
 private theorem prod_primes_ne_zero (s : Finset ℕ)
@@ -407,7 +465,7 @@ number or distribution of cubic Wieferich primes. -/
 theorem combined_support_bound {n : ℕ} (hn : 1 < n) (hpow : (2^n-1).Powerful) :
     (2^n.primeFactors.card - 1) +
       (∑ p ∈ n.primeFactors, (n.factorization p - 1)) ≤
-      2*(n.primeFactors.card-1) + (externalAll n).card := by
+      2*(n.primeFactors.card-1) + (externalGood n).card := by
   classical
   have hn0 : n ≠ 0 := by omega
   let P := n.primeFactors.powerset.erase ∅
@@ -498,7 +556,7 @@ theorem combined_support_bound {n : ℕ} (hn : 1 < n) (hpow : (2^n-1).Powerful) 
 
 theorem exponential_support_bound {n : ℕ} (hn : 1 < n) (hpow : (2^n-1).Powerful) :
     2^n.primeFactors.card - 1 ≤
-      2*(n.primeFactors.card-1) + (externalAll n).card := by
+      2*(n.primeFactors.card-1) + (externalGood n).card := by
   have h := combined_support_bound hn hpow
   omega
 
@@ -517,6 +575,9 @@ theorem exponential_support_bound {n : ℕ} (hn : 1 < n) (hpow : (2^n-1).Powerfu
 #print axioms good_slot_unique
 #print axioms internal_requires_smaller
 #print axioms external_cube_wieferich
+#print axioms externalGood_wieferich
+#print axioms internal_index_capacity
+#print axioms large_index_forces_large_cube
 #print axioms combined_packing
 #print axioms squarefree_packing
 #print axioms combined_support_bound
