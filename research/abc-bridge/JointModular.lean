@@ -63,7 +63,7 @@ theorem residual_defect_bridge (w : ℕ → ℤ) {n : ℕ} (hn : n ≠ 0) :
   have hone : deriv w 1 = 0 := by simp [deriv]
   have he : (1 + (2^n-1) : ℕ) = 2^n := by have := power_ge_two hn; omega
   constructor
-  · simp [residual, Erdos936.DefectGcd.defect, hone, Nat.add_comm]
+  · rw [residual, Erdos936.DefectGcd.defect, hone, sub_zero, Nat.add_comm 1 (2^n)]
   · rw [residual, Erdos936.DefectGcd.defect, he, hone, sub_zero]
     ring
 
@@ -122,7 +122,7 @@ theorem joint_compatibility_iff (w : ℕ → ℤ) {n : ℕ} (hn : n ≠ 0) :
   have hc := ((neighbor_coprime hn).coprime_dvd_left (cofactor_dvd w hm0)).coprime_dvd_right
     (cofactor_dvd w hp0)
   unfold Compatible period
-  rw [hm, hp, ← weight_period_iff _ _ _ (Nat.pos_of_ne_zero hn)]
+  rw [hm, hp, ← weight_period_iff (modulus w n) n (w 2).natAbs (Nat.pos_of_ne_zero hn)]
   unfold modulus
   constructor
   · rintro ⟨h₁,h₂⟩
@@ -220,16 +220,17 @@ theorem joint_period_support_mono (v w : ℕ → ℤ) {n : ℕ} (hn : n ≠ 0)
   exact Nat.mul_dvd_mul (cofactor_support_mono v w hm0 hm h)
     (cofactor_support_mono v w hp0 hp h)
 
--- Nonzero simultaneous congruence is strictly stronger than either one.
--- At n=9: 511 is squarefree, 513=3^3*19; Q+=9 and gcd(9,9)=9.
--- A small genuine two-sided example uses n=6 and sparse odd support.
-def controlWeights (p : ℕ) : ℤ := if p = 2 then 7 else 0
+-- At n=6 with no active odd primes, the individual periods are 21 and 65.
+-- Their maximum does not suffice: the simultaneous period is 1365.
+def controlWeights (p : ℕ) : ℤ := if p = 2 then 65 else 0
 
 theorem product_not_max_control :
     cofactor controlWeights (2^6-1) = 63 ∧
     cofactor controlWeights (2^6+1) = 65 ∧
     period controlWeights 6 = 1365 ∧
+    ((cofactor controlWeights (2^6+1) : ℤ) ∣ residual controlWeights 6 (2^6+1)) ∧
     ¬ Compatible controlWeights 6 := by
+  unfold Compatible
   decide +kernel
 
 #print axioms residual_defect_bridge
