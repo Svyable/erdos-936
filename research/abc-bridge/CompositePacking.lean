@@ -58,9 +58,9 @@ theorem squarefree_eval_mod_four (d : ℕ) (hd : 1 < d) (hs : Squarefree d) :
     by_cases h1 : m=1
     · subst m
       have hzero : eval (0:ZMod 4) (cyclotomic 1 (ZMod 4)) = 3 := by
-        simp [cyclotomic_one]
+        simp [cyclotomic_one]; decide
       have hone : eval (2:ZMod 4) (cyclotomic 1 (ZMod 4)) = 1 := by
-        simp [cyclotomic_one]
+        simp [cyclotomic_one]; decide
       rw [hzero,hone,mul_one] at hE
       exact hE.symm
     · have hm1 : 1 < m := by omega
