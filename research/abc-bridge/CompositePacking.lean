@@ -159,9 +159,9 @@ theorem external_square {n d q : ℕ} (hn : n ≠ 0) (hd : d ∣ n)
     exact hne heq
   exact ((hq.coprime_iff_not_dvd.mpr hno).pow_left 2).dvd_of_dvd_mul_right hs
 
-/-- Each squarefree layer either pays an internal slot or a new cube. -/
-theorem squarefree_internal_or_cube {n d : ℕ} (hn : n ≠ 0) (hd : d ∣ n)
-    (hd1 : 1 < d) (hs : Squarefree d) (hpow : (2^n-1).Powerful) :
+/-- A nonsquare layer either pays an internal slot or a new cube. -/
+theorem nonsquare_internal_or_cube {n d : ℕ} (hn : n ≠ 0) (hd : d ∣ n)
+    (hs : Erdos936.CyclotomicCubic.Nonsquare (C d)) (hpow : (2^n-1).Powerful) :
     ∃ q : ℕ, q.Prime ∧ q ∣ C d ∧ (q ∣ n ∨ q^3 ∣ C d) := by
   classical
   by_cases hi : ∃ q : ℕ, q.Prime ∧ q ∣ C d ∧ q ∣ n
@@ -172,8 +172,58 @@ theorem squarefree_internal_or_cube {n d : ℕ} (hn : n ≠ 0) (hd : d ∣ n)
       obtain ⟨hp,hqc,_⟩ := Nat.mem_primeFactors.mp hq
       exact external_square hn hd hp (fun h => hi ⟨q,hp,hqc,h⟩) hqc hpow
     obtain ⟨q,hq,hcube⟩ := Erdos936.CyclotomicCubic.powerful_nonsquare_cube
-      (C_pos d).ne' hP (squarefree_C_nonsquare hd1 hs)
+      (C_pos d).ne' hP hs
     exact ⟨q,hq,(dvd_pow_self _ (by decide : 3 ≠ 0)).trans hcube,Or.inr hcube⟩
+
+/-- Each squarefree layer either pays an internal slot or a new cube. -/
+theorem squarefree_internal_or_cube {n d : ℕ} (hn : n ≠ 0) (hd : d ∣ n)
+    (hd1 : 1 < d) (hs : Squarefree d) (hpow : (2^n-1).Powerful) :
+    ∃ q : ℕ, q.Prime ∧ q ∣ C d ∧ (q ∣ n ∨ q^3 ∣ C d) :=
+  nonsquare_internal_or_cube hn hd (squarefree_C_nonsquare hd1 hs) hpow
+
+/-- Mathlib cyclotomic evaluation agrees with the certified
+prime-power layer definition. -/
+theorem C_prime_power {p k : ℕ} (hp : p.Prime) :
+    C (p^(k+1)) = Erdos936.CyclotomicCubic.layer p k := by
+  apply Int.ofNat.inj
+  rw [cast_C,cyclotomic_prime_pow_eq_geom_sum hp]
+  simp [Erdos936.CyclotomicCubic.layer,eval_finsetSum]
+
+/-- The combined family: every squarefree divisor above one, and every
+positive prime-power divisor. -/
+def GoodIndex (d : ℕ) : Prop :=
+  (1 < d ∧ Squarefree d) ∨ ∃ p k : ℕ, p.Prime ∧ d = p^(k+1)
+
+theorem good_nonsquare {d : ℕ} (hd : GoodIndex d) :
+    Erdos936.CyclotomicCubic.Nonsquare (C d) := by
+  rcases hd with ⟨h1,hs⟩ | ⟨p,k,hp,rfl⟩
+  · exact squarefree_C_nonsquare h1 hs
+  · rw [C_prime_power hp]
+    exact Erdos936.CyclotomicCubic.all_layer_nonsquare hp k
+
+/-- If an internal prime divides the index, that index must be squarefree
+in the combined family. At prime-power indices the prime is external
+to the index itself. -/
+theorem good_imprimitive_squarefree {q d : ℕ} (hq : q.Prime)
+    (hd : GoodIndex d) (hqd : q ∣ d) (hqc : q ∣ C d) : Squarefree d := by
+  rcases hd with ⟨_,hs⟩ | ⟨p,k,hp,rfl⟩
+  · exact hs
+  · have he := (Nat.prime_dvd_prime_iff_eq hq hp).mp (hq.dvd_of_dvd_pow hqd)
+    rw [C_prime_power hp] at hqc
+    have hgt := Erdos936.CyclotomicCubic.layer_prime_gt_order hp hq hqc
+    have hle : p ≤ p^(k+1) :=
+      Nat.le_of_dvd (pow_pos hp.pos _) (dvd_pow_self p (by omega))
+    omega
+
+theorem good_slot_unique {q a b : ℕ} (hq : q.Prime)
+    (ha : GoodIndex a) (hb : GoodIndex b) (hqa : q ∣ C a) (hqb : q ∣ C b)
+    (hslot : (q ∣ a) ↔ (q ∣ b)) : a=b := by
+  by_cases h : q ∣ a
+  · rw [imprimitive_squarefree_order hq (good_imprimitive_squarefree hq ha h hqa) h hqa,
+      imprimitive_squarefree_order hq
+        (good_imprimitive_squarefree hq hb (hslot.mp h) hqb) (hslot.mp h) hqb]
+  · exact (primitive_order hq h hqa).symm.trans
+      (primitive_order hq (fun hb => h (hslot.mpr hb)) hqb)
 
 /-- All external cubes, with no restriction on their order. -/
 noncomputable def externalAll (n : ℕ) : Finset ℕ := by
@@ -182,15 +232,14 @@ noncomputable def externalAll (n : ℕ) : Finset ℕ := by
 
 /-- Any finite family of nonsquare squarefree layers consumes distinct
 slots. Internal primes have two slots, external cubic primes only one. -/
-theorem squarefree_packing {n : ℕ} (hn : n ≠ 0)
+theorem combined_packing {n : ℕ} (hn : n ≠ 0)
     (hpow : (2^n-1).Powerful) (S : Finset ℕ)
-    (hS : ∀ d ∈ S, 1 < d ∧ Squarefree d ∧ d ∣ n) :
+    (hS : ∀ d ∈ S, GoodIndex d ∧ d ∣ n) :
     S.card ≤ 2*n.primeFactors.card + (externalAll n).card := by
   classical
   have H (d : ℕ) (hd : d ∈ S) :
       ∃ q : ℕ, q.Prime ∧ q ∣ C d ∧ (q ∣ n ∨ q^3 ∣ C d) :=
-    squarefree_internal_or_cube hn (hS d hd).2.2 (hS d hd).1
-      (hS d hd).2.1 hpow
+    nonsquare_internal_or_cube hn (hS d hd).2 (good_nonsquare (hS d hd).1) hpow
   let f : ℕ → ℕ := fun d => if hd : d ∈ S then Classical.choose (H d hd) else 0
   have hf (d : ℕ) (hd : d ∈ S) :
       (f d).Prime ∧ f d ∣ C d ∧ (f d ∣ n ∨ (f d)^3 ∣ C d) := by
@@ -206,7 +255,7 @@ theorem squarefree_packing {n : ℕ} (hn : n ≠ 0)
     rw [← hq] at hbool
     have hslot : (f a ∣ a) ↔ (f a ∣ b) := by
       by_cases h1 : f a ∣ a <;> by_cases h2 : f a ∣ b <;> simp_all
-    exact squarefree_slot_unique (hf a ha).1 (hS a ha).2.1 (hS b hb).2.1
+    exact good_slot_unique (hf a ha).1 (hS a ha).1 (hS b hb).1
       (hf a ha).2.1 hB.2.1 hslot
   let I := n.primeFactors.product (univ : Finset Bool)
   let E := (externalAll n).image (fun q => (q,false))
@@ -214,7 +263,7 @@ theorem squarefree_packing {n : ℕ} (hn : n ≠ 0)
     intro z hz
     obtain ⟨d,hd,rfl⟩ := mem_image.mp hz
     obtain ⟨hp,hC,hcase⟩ := hf d hd
-    have hdn := (hS d hd).2.2
+    have hdn := (hS d hd).2
     by_cases hqn : f d ∣ n
     · apply mem_union_left
       exact mem_product.mpr ⟨Nat.mem_primeFactors.mpr ⟨hp,hqn,hn⟩,mem_univ _⟩
@@ -240,6 +289,12 @@ theorem squarefree_packing {n : ℕ} (hn : n ≠ 0)
   have h := (card_le_card hsub).trans (card_union_le I E)
   rw [card_image_of_injOn hinj,hI] at h
   omega
+
+theorem squarefree_packing {n : ℕ} (hn : n ≠ 0)
+    (hpow : (2^n-1).Powerful) (S : Finset ℕ)
+    (hS : ∀ d ∈ S, 1 < d ∧ Squarefree d ∧ d ∣ n) :
+    S.card ≤ 2*n.primeFactors.card + (externalAll n).card :=
+  combined_packing hn hpow S (fun d hd => ⟨Or.inl ⟨(hS d hd).1,(hS d hd).2.1⟩,(hS d hd).2.2⟩)
 
 private theorem prod_primes_ne_zero (s : Finset ℕ)
     (hs : ∀ p ∈ s, p.Prime) : (∏ p ∈ s,p) ≠ 0 :=
@@ -313,7 +368,13 @@ theorem exponential_support_bound {n : ℕ} (hn : 1 < n) (hpow : (2^n-1).Powerfu
 #print axioms imprimitive_squarefree_order
 #print axioms squarefree_slot_unique
 #print axioms external_square
+#print axioms nonsquare_internal_or_cube
 #print axioms squarefree_internal_or_cube
+#print axioms C_prime_power
+#print axioms good_nonsquare
+#print axioms good_imprimitive_squarefree
+#print axioms good_slot_unique
+#print axioms combined_packing
 #print axioms squarefree_packing
 #print axioms exponential_support_bound
 end Erdos936.CompositePacking
