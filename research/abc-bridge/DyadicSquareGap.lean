@@ -52,7 +52,7 @@ theorem choose_neg_half (n : ℕ) :
 theorem choose_neg_one (n : ℕ) :
     Ring.choose (-1 : ℚ) n = (-1)^n := by
   rw [Ring.choose_neg', Ring.multichoose_one, Units.smul_def, zsmul_eq_mul, mul_one]
-  exact Int.cast_negOnePow_natCast n
+  exact Int.cast_negOnePow_natCast ℚ n
 
 /-- The full convolution is constant, as an exact rational identity. -/
 theorem convolution (n : ℕ) :
@@ -78,7 +78,7 @@ noncomputable def trunc (m : ℕ) : Polynomial ℚ :=
 
 theorem trunc_coeff (m j : ℕ) :
     (trunc m).coeff j = if j ≤ m then c j else 0 := by
-  simp [trunc,PowerSeries.coeff_trunc,Nat.lt_succ_iff]
+  simp [trunc,PowerSeries.coeff_trunc]
 
 /-- Low coefficients are exactly 1; high coefficients remain in [0,1]. -/
 theorem truncated_square_coeff (m j : ℕ) :
@@ -101,7 +101,7 @@ theorem truncated_square_coeff (m j : ℕ) :
     apply sum_congr rfl
     intro ij hij
     have he := mem_antidiagonal.mp hij
-    rw [trunc_coeff,trunc_coeff,if_pos (by omega : ij.1 ≤ m),if_pos (by omega : ij.2 ≤ m)]
+    rw [trunc_coeff,trunc_coeff,ite_eq_left (by omega : ij.1 ≤ m),ite_eq_left (by omega : ij.2 ≤ m)]
 
 #print axioms c_recurrence
 #print axioms choose_neg_half
