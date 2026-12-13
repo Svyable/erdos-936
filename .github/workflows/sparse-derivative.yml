@@ -1,0 +1,37 @@
+name: Verify Erdős 936 sparse derivatives
+on:
+  pull_request:
+    paths:
+      - 'research/abc-bridge/SparseDerivative.lean'
+      - 'research/abc-bridge/*sparse_derivative*.py'
+      - '.github/workflows/sparse-derivative.yml'
+      - 'lean-toolchain'
+      - 'lake-manifest.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - name: Replay exact arithmetic
+        run: |
+          python3 research/abc-bridge/replay_sparse_derivative.py
+          python3 -O research/abc-bridge/replay_sparse_derivative.py
+      - run: lake exe cache get Mathlib.Data.Nat.Factorization.Basic Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.NumberTheory.Primorial
+      - name: Check exact head and transitive axioms
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          lean --version
+          export LEAN_PATH="$(printf '%s:' "$PWD"/.lake/packages/*/.lake/build/lib/lean)"
+          lean -DwarningAsError=true research/abc-bridge/SparseDerivative.lean | tee "$RUNNER_TEMP/sparse-audit.txt"
+          python3 research/abc-bridge/audit_sparse_derivative.py "$RUNNER_TEMP/sparse-audit.txt"
