@@ -36,7 +36,7 @@ theorem C_prod {n : ℕ} (hn : n ≠ 0) :
 theorem squarefree_eval_mod_four (d : ℕ) (hd : 1 < d) (hs : Squarefree d) :
     eval (2 : ZMod 4) (cyclotomic d (ZMod 4)) = 3 := by
   induction d using Nat.strong_induction_on with
-  | h d ih =>
+  | ind d ih =>
     obtain ⟨p,hp,hpd⟩ := Nat.exists_prime_and_dvd (ne_of_gt hd)
     obtain ⟨m,hm⟩ := hpd
     have hs' : Squarefree (p*m) := hm ▸ hs
@@ -89,8 +89,8 @@ theorem squarefree_C_nonsquare {d : ℕ} (hd : 1 < d) (hs : Squarefree d) :
 /-- At indices coprime to q, a prime factor determines the exact order. -/
 theorem primitive_order {q d : ℕ} (hq : q.Prime) (hqd : ¬ q ∣ d)
     (h : q ∣ C d) : orderOf (2 : ZMod q) = d := by
-  letI : Fact q.Prime := ⟨hq⟩
-  letI : NeZero (d : ZMod q) := ⟨fun hz => hqd ((ZMod.natCast_eq_zero_iff d q).mp hz)⟩
+  let : Fact q.Prime := ⟨hq⟩
+  let : NeZero (d : ZMod q) := ⟨fun hz => hqd ((ZMod.natCast_eq_zero_iff d q).mp hz)⟩
   have hz : (C d : ZMod q) = 0 := (ZMod.natCast_eq_zero_iff (C d) q).mpr h
   rw [eval_cast_C] at hz
   have hr : IsRoot (cyclotomic d (ZMod q)) (2 : ZMod q) := hz
@@ -104,8 +104,8 @@ theorem imprimitive_squarefree_order {q d : ℕ} (hq : q.Prime) (hs : Squarefree
   have hs' : Squarefree (q*m) := hm ▸ hs
   have hcop := (Nat.squarefree_mul_iff.mp hs').1
   have hn := hq.coprime_iff_not_dvd.mp hcop
-  letI : Fact q.Prime := ⟨hq⟩
-  letI : NeZero (m : ZMod q) := ⟨fun hz => hn ((ZMod.natCast_eq_zero_iff m q).mp hz)⟩
+  let : Fact q.Prime := ⟨hq⟩
+  let : NeZero (m : ZMod q) := ⟨fun hz => hn ((ZMod.natCast_eq_zero_iff m q).mp hz)⟩
   have hz : (C d : ZMod q) = 0 := (ZMod.natCast_eq_zero_iff (C d) q).mpr h
   rw [eval_cast_C,hm] at hz
   have hr : IsRoot (cyclotomic (q^1*m) (ZMod q)) (2:ZMod q) := by
@@ -139,9 +139,19 @@ theorem external_square {n d q : ℕ} (hn : n ≠ 0) (hd : d ∣ n)
     omega
   have hs := hpow q (Nat.mem_primeFactors.mpr ⟨hq,hM,hM0⟩)
   rw [← C_prod hn,← Finset.mul_prod_erase _ _ hdm] at hs
+  have avoid (S : Finset ℕ) (hS : ∀ e ∈ S, ¬ q ∣ C e) :
+      ¬ q ∣ ∏ e ∈ S, C e := by
+    induction S using Finset.induction_on with
+    | empty =>
+      simp only [prod_empty]
+      exact fun h => hq.ne_one (Nat.dvd_one.mp h)
+    | @insert e S he ih =>
+      rw [prod_insert he]
+      exact hq.not_dvd_mul (hS e (mem_insert_self _ _))
+        (ih (fun x hx => hS x (mem_insert_of_mem hx)))
   have hno : ¬ q ∣ ∏ e ∈ n.divisors.erase d, C e := by
-    intro h
-    obtain ⟨e,he,hqe⟩ := hq.dvd_finset_prod_iff.mp h
+    apply avoid
+    intro e he hqe
     have hne := (mem_erase.mp he).1
     have hed := (Nat.mem_divisors.mp (mem_erase.mp he).2).1
     have heq := (primitive_order hq (fun h => hqn (h.trans hed)) hqe).symm.trans
