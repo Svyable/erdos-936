@@ -210,8 +210,7 @@ theorem layer_three_nonsquare (j : ℕ) : ¬ IsSquare (layer 3 j) := by
   have hx : 0 < x := by positivity
   have he : layer 3 j = x * x + x + 1 := by
     unfold layer x
-    norm_num [geom]
-    ring
+    norm_num [geom] <;> ring
   rw [he]
   apply not_square_between (x := x) <;> nlinarith
 
