@@ -168,6 +168,29 @@ private theorem square_gap {m x : ℕ} (hl : x^2 < m) (hu : m < (x+1)^2) :
     exact (not_lt_of_ge (Nat.pow_le_pow_left h 2)) hl
   exact (not_lt_of_ge (Nat.pow_le_pow_left (show x+1 ≤ y by omega) 2)) hu
 
+/-- Integer-only square-gap certificate for a truncated rational square
+root. If S/D lies strictly between two integers and the scaled value
+lies between S^2 and (S+1)^2, the original integer is not square. -/
+theorem scaled_square_gap {m A D S : ℕ}
+    (hlo : D*A < S) (hhi : S < D*(A+1))
+    (hl : S^2 ≤ D^2*m) (hu : D^2*m < (S+1)^2) :
+    Nonsquare m := by
+  rintro ⟨y,hy⟩
+  have he : D^2*m = (D*y)^2 := by rw [hy]; ring
+  rw [he] at hl hu
+  have h1 : S ≤ D*y := (Nat.pow_le_pow_iff_left (by decide : 2 ≠ 0)).mp hl
+  have h2 : D*y < S+1 := (Nat.pow_lt_pow_iff_left (by decide : 2 ≠ 0)).mp hu
+  have hY : D*y = S := by omega
+  have hA : A < y := by
+    by_contra! h
+    have hh := Nat.mul_le_mul_left D h
+    omega
+  have hB : y < A+1 := by
+    by_contra! h
+    have hh := Nat.mul_le_mul_left D h
+    omega
+  omega
+
 /-- An entirely elementary square-gap certificate for the 2-adic ray. -/
 theorem two_layer_nonsquare (k : ℕ) : Nonsquare (layer 2 k) := by
   cases k with
@@ -229,6 +252,7 @@ theorem exponent_dvd_factorial_of_bounded_cubic (B : ℕ) (hB : 2 ≤ B)
 #print axioms powerful_nonsquare_cube
 #print axioms layer_powerful_of_support_bound
 #print axioms layer_cubic_witness
+#print axioms scaled_square_gap
 #print axioms two_layer_nonsquare
 #print axioms three_layer_nonsquare
 #print axioms exponent_dvd_factorial_of_bounded_cubic
