@@ -275,6 +275,49 @@ theorem largest_prime_ray_count {n p : ℕ} (hn : n ≠ 0)
   rw [hcard,hzero] at h
   simpa using h
 
+/-- The excess multiplicity of the exponent is paid entirely by
+external cubic primes. This is the subtraction-free count in its
+most useful normalized form. -/
+theorem excess_multiplicity_bound {n : ℕ} (hn : 1 < n)
+    (hpow : (2^n-1).Powerful) :
+    (∑ p ∈ n.primeFactors, (n.factorization p - 1)) + 1 ≤
+      (externalCubes n).card := by
+  have hn0 : n ≠ 0 := by omega
+  have h := global_cubic_count hn hpow
+  have he : (∑ p ∈ n.primeFactors, n.factorization p) =
+      (∑ p ∈ n.primeFactors, (n.factorization p - 1)) + n.primeFactors.card := by
+    calc
+      _ = ∑ p ∈ n.primeFactors, ((n.factorization p - 1) + 1) := by
+        apply sum_congr rfl
+        intro p hp
+        have hpos := (Nat.prime_of_mem_primeFactors hp).factorization_pos_of_dvd hn0
+          (Nat.dvd_of_mem_primeFactors hp)
+        omega
+      _ = _ := by rw [sum_add_distrib]; simp
+  omega
+
+/-- A uniform bound on the number of external cubic primes bounds
+each individual valuation of the exceptional exponent. -/
+theorem each_valuation_le_external_count {n p : ℕ} (hn : 1 < n)
+    (hp : p.Prime) (hpn : p ∣ n) (hpow : (2^n-1).Powerful) :
+    n.factorization p ≤ (externalCubes n).card := by
+  have hn0 : n ≠ 0 := by omega
+  have hm : p ∈ n.primeFactors := Nat.mem_primeFactors.mpr ⟨hp,hpn,hn0⟩
+  have hs : n.factorization p - 1 ≤ ∑ q ∈ n.primeFactors, (n.factorization q - 1) :=
+    single_le_sum (fun q _ => Nat.zero_le (n.factorization q - 1)) hm
+  have h := excess_multiplicity_bound hn hpow
+  omega
+
+/-- Two external cubic primes are compulsory as soon as a prime square
+divides the exponent. This is not a finite computational assertion. -/
+theorem repeated_exponent_prime_forces_two {n p : ℕ} (hn : 1 < n)
+    (hp : p.Prime) (hsq : p^2 ∣ n) (hpow : (2^n-1).Powerful) :
+    2 ≤ (externalCubes n).card := by
+  have hn0 : n ≠ 0 := by omega
+  have he := (hp.pow_dvd_iff_le_factorization hn0).mp hsq
+  exact he.trans (each_valuation_le_external_count hn hp
+    ((dvd_pow_self p (by decide : 2 ≠ 0)).trans hsq) hpow)
+
 #print axioms layer_order_dvd_exponent
 #print axioms common_layer_prime_unique
 #print axioms external_layer_square
@@ -284,4 +327,7 @@ theorem largest_prime_ray_count {n p : ℕ} (hn : n ≠ 0)
 #print axioms tail_packing
 #print axioms global_cubic_count
 #print axioms largest_prime_ray_count
+#print axioms excess_multiplicity_bound
+#print axioms each_valuation_le_external_count
+#print axioms repeated_exponent_prime_forces_two
 end Erdos936.CubicPacking
