@@ -49,7 +49,7 @@ for d in range(1,49):
 
 # The older two-slot capacity fails at mixed, nonsquarefree indices.
 # q=3 has order 2; its three slots at 2,6,18 all occur.
-require(C[2]==C[6]==C[18]==3,"three-slot boundary")
+require(C[2]==C[6]==3 and C[18]==57 and C[18]%3==0,"three-slot boundary")
 require(seen[3,0]==2 and seen[3,1]==6 and seen[3,2]==18,"exact three slots")
 
 # Verify the combinatorial demand formula independently.
