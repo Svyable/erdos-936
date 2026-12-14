@@ -59,7 +59,7 @@ theorem layer_mul_proper_dvd {d t : ℕ} (ht : t ≠ 0) (htd : t ∣ d)
 /-- The exact characteristic-stripped order implies every imprimitive
 prime is the largest prime divisor of the index. -/
 theorem imprimitive_largest {q d : ℕ} (hq : q.Prime) (hd : 1 < d)
-    (hqd : q ∣ d) (hqc : q ∣ C d) :
+    (_hqd : q ∣ d) (hqc : q ∣ C d) :
     ∀ r : ℕ, r.Prime → r ∣ d → r ≤ q := by
   intro r hr hrd
   have he := full_order_factorization hq (by omega : d ≠ 0) hqc
@@ -88,7 +88,7 @@ theorem imprimitive_not_square {q d : ℕ} (hq : q.Prime) (hd : 1 < d)
   have he : d = q*t := by
     calc
       d = q^(d.factorization q)*o := full_order_factorization hq (by omega) hqc
-      _ = q*t := by rw [hj,pow_succ']; rfl
+      _ = q*t := by rw [hj,pow_succ',mul_assoc]; rfl
   have htd : t ∣ d := ⟨q,by rw [he,mul_comm]⟩
   have hlt : t < d := by
     rw [he]
@@ -110,22 +110,23 @@ theorem imprimitive_not_square {q d : ℕ} (hq : q.Prime) (hd : 1 < d)
   have hLTE := Nat.emultiplicity_pow_sub_pow hq (hq.odd_of_ne_two hq2)
     (x:=2^t) (y:=1) hqt hnot q
   rw [one_pow,← pow_mul,mul_comm t q,← he] at hLTE
-  have hval : padicValNat q (2^d-1) = padicValNat q (2^t-1)+1 := by
-    apply ENat.coe_injective
-    rw [Nat.cast_add,Nat.cast_one,padicValNat_eq_emultiplicity hD0,
-      padicValNat_eq_emultiplicity hT0,hLTE]
+  have ef {m : ℕ} (hm : m ≠ 0) :
+      (m.factorization q : ℕ∞) = emultiplicity q m := by
+    rw [Nat.factorization_def m hq]
+    exact padicValNat_eq_emultiplicity hm
+  have hval : (2^d-1 : ℕ).factorization q = (2^t-1 : ℕ).factorization q + 1 := by
+    apply ENat.natCast_inj.mp
+    rw [Nat.cast_add,Nat.cast_one,ef hD0,ef hT0,hLTE]
     have hself : emultiplicity q q = 1 := by
-      rw [← padicValNat_eq_emultiplicity hq.ne_zero,padicValNat_self]
+      rw [← ef hq.ne_zero,hq.factorization_self]
       rfl
     rw [hself]
   have hdiv := layer_mul_proper_dvd ht htd hlt
   have hfac := (Nat.factorization_le_iff_dvd
     (mul_ne_zero (C_pos d).ne' hT0) hD0).mpr hdiv q
-  rw [Nat.factorization_mul (C_pos d).ne' hT0,Finsupp.add_apply,
-    Nat.factorization_def (C d) hq,Nat.factorization_def (2^t-1) hq,
-    Nat.factorization_def (2^d-1) hq] at hfac
+  rw [Nat.factorization_mul (C_pos d).ne' hT0,Finsupp.add_apply] at hfac
   intro hsq
-  have hs := (padicValNat_dvd_iff_le (C_pos d).ne').mp hsq
+  have hs := (hq.pow_dvd_iff_le_factorization (C_pos d).ne').mp hsq
   omega
 
 /-- If a cyclotomic layer lacks primitive primes, its value is exactly
@@ -223,7 +224,7 @@ theorem high_primitive_external {n d P : ℕ} (hn : n ≠ 0) (hd : 1 < d)
   have hdiv : d ∣ q-1 := ho ▸ order_dvd_pred hq (odd_layer_prime hd hqc)
   have hqgt : d < q := (Nat.le_of_dvd (by have := hq.two_le; omega) hdiv).trans_lt
     (by have := hq.two_le; omega)
-  have hnot : ¬ q ∣ n := fun h => (not_lt_of_ge (hbound q hq h).trans hlarge) hqgt
+  have hnot : ¬ q ∣ n := fun h => (not_lt_of_ge ((hbound q hq h).trans hlarge)) hqgt
   obtain ⟨_,hS,hW⟩ := external_wieferich hn hdn hd hq hnot hqc hpow
   exact ⟨q,hq,hqgt,hnot,ho,hS,hW⟩
 
@@ -238,7 +239,8 @@ theorem divisor_count_primitive {n : ℕ} (hn : 1 < n)
   have hn0 : n ≠ 0 := by omega
   let S := (n.divisors.erase 1).erase 6
   have hS (d : ℕ) (hd : d ∈ S) : 1 < d ∧ d ∣ n := by
-    obtain ⟨_,hne,hm⟩ := mem_erase.mp hd
+    have hh := (mem_erase.mp hd).2
+    obtain ⟨hne,hm⟩ := mem_erase.mp hh
     obtain ⟨hdiv,_⟩ := Nat.mem_divisors.mp hm
     have hd0 : d ≠ 0 := fun h => hn0 (Nat.zero_dvd.mp (h ▸ hdiv))
     exact ⟨by omega,hdiv⟩
@@ -250,9 +252,7 @@ theorem divisor_count_primitive {n : ℕ} (hn : 1 < n)
     · have hmem : 6 ∈ n.divisors.erase 1 :=
         mem_erase.mpr ⟨by decide,Nat.mem_divisors.mpr ⟨h6,hn0⟩⟩
       simp [S,card_erase_of_mem hmem,card_erase_of_mem h1,h6]
-    · have hmem : 6 ∉ n.divisors.erase 1 :=
-        fun hm => h6 (Nat.mem_divisors.mp (mem_erase.mp hm).2).1
-      simp [S,erase_eq_of_notMem hmem,card_erase_of_mem h1,h6]
+    · simp [S,card_erase_of_mem h1,h6]
   obtain ⟨p,hp,hpn⟩ := Nat.exists_prime_and_dvd (ne_of_gt hn)
   have hne : n.primeFactors.Nonempty := ⟨p,Nat.mem_primeFactors.mpr ⟨hp,hpn,hn0⟩⟩
   let a := n.primeFactors.min' hne
