@@ -88,7 +88,7 @@ theorem imprimitive_not_square {q d : ℕ} (hq : q.Prime) (hd : 1 < d)
   have he : d = q*t := by
     calc
       d = q^(d.factorization q)*o := full_order_factorization hq (by omega) hqc
-      _ = q*t := by rw [hj,pow_succ',mul_assoc]; rfl
+      _ = q*t := by rw [hj,pow_succ',mul_assoc]
   have htd : t ∣ d := ⟨q,by rw [he,mul_comm]⟩
   have hlt : t < d := by
     rw [he]
@@ -112,8 +112,10 @@ theorem imprimitive_not_square {q d : ℕ} (hq : q.Prime) (hd : 1 < d)
   rw [one_pow,← pow_mul,mul_comm t q,← he] at hLTE
   have ef {m : ℕ} (hm : m ≠ 0) :
       (m.factorization q : ℕ∞) = emultiplicity q m := by
-    rw [Nat.factorization_def m hq]
-    exact padicValNat_eq_emultiplicity hm
+    apply ENat.eq_of_forall_natCast_le_iff
+    intro v
+    rw [ENat.natCast_le_natCast, ← pow_dvd_iff_le_emultiplicity,
+      hq.pow_dvd_iff_le_factorization hm]
   have hval : (2^d-1 : ℕ).factorization q = (2^t-1 : ℕ).factorization q + 1 := by
     apply ENat.natCast_inj.mp
     rw [Nat.cast_add,Nat.cast_one,ef hD0,ef hT0,hLTE]
