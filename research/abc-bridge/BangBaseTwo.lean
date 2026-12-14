@@ -179,8 +179,72 @@ theorem high_divisor_external_unconditional {n d P : ℕ} (hn : n ≠ 0)
       orderOf (2:ZMod q) = d ∧ q^2 ∣ C d ∧ q^2 ∣ 2^(q-1)-1 :=
   high_primitive_external hn hd hdn hpow hbound hlarge (base_two_primitive d hd hd6)
 
+/-- The whole exceptional exponent, not merely its largest prime-power
+divisor, is the exact order of a larger Wieferich prime. -/
+theorem exceptional_full_order {n : ℕ} (hn : 1 < n)
+    (hpow : (2^n-1).Powerful) :
+    ∃ q : ℕ, q.Prime ∧ n < q ∧ ¬ q ∣ n ∧
+      orderOf (2:ZMod q) = n ∧ q^2 ∣ C n ∧ q^2 ∣ 2^(q-1)-1 := by
+  have hn0 : n ≠ 0 := by omega
+  have hn6 : n ≠ 6 := by
+    intro h
+    subst n
+    have hm : 7 ∈ (2^(6:ℕ)-1).primeFactors :=
+      Nat.mem_primeFactors.mpr ⟨by decide,by decide,by decide⟩
+    exact (by decide : ¬ (7:ℕ)^2 ∣ 2^(6:ℕ)-1) (hpow 7 hm)
+  exact high_divisor_external_unconditional hn0 hn hn6 dvd_rfl hpow
+    (fun q _ hqd => Nat.le_of_dvd (Nat.pos_of_ne_zero hn0) hqd) le_rfl
+
+/-- Every finite set of nontrivial exceptional exponents has at least
+as many distinct full-order Wieferich witnesses. -/
+theorem exceptional_order_injection (S : Finset ℕ)
+    (hs : ∀ n ∈ S, 1 < n ∧ (2^n-1).Powerful) :
+    ∃ W : Finset ℕ, W.card = S.card ∧
+      ∀ q ∈ W, q.Prime ∧ q^2 ∣ 2^(q-1)-1 ∧ orderOf (2:ZMod q) ∈ S := by
+  classical
+  have H (n : ℕ) (hn : n ∈ S) :
+      ∃ q : ℕ, q.Prime ∧ n < q ∧ ¬ q ∣ n ∧
+        orderOf (2:ZMod q) = n ∧ q^2 ∣ C n ∧ q^2 ∣ 2^(q-1)-1 :=
+    exceptional_full_order (hs n hn).1 (hs n hn).2
+  let f : ℕ → ℕ := fun n => if hn : n ∈ S then Classical.choose (H n hn) else 0
+  have hf (n : ℕ) (hn : n ∈ S) :
+      (f n).Prime ∧ n < f n ∧ ¬ f n ∣ n ∧
+        orderOf (2:ZMod (f n)) = n ∧ (f n)^2 ∣ C n ∧ (f n)^2 ∣ 2^(f n-1)-1 := by
+    simp only [f,dite_eq_left hn]
+    exact Classical.choose_spec (H n hn)
+  have hinj : Set.InjOn f (↑S : Set ℕ) := by
+    intro a ha b hb he
+    have hA := (hf a ha).2.2.2.1
+    have hB := (hf b hb).2.2.2.1
+    rw [← he] at hB
+    exact hA.symm.trans hB
+  refine ⟨S.image f, card_image_of_injOn hinj, ?_⟩
+  intro q hq
+  obtain ⟨n,hn,rfl⟩ := mem_image.mp hq
+  have h := hf n hn
+  exact ⟨h.1,h.2.2.2.2.2, h.2.2.2.1.symm ▸ hn⟩
+
+/-- Failure of eventual non-powerfulness forces unbounded ordinary
+Wieferich primes at full exceptional orders, not just partial orders. -/
+theorem unbounded_full_order_of_not_eventual
+    (h : ¬ Erdos936.EventuallyNotPowerful (2 ^ · - 1)) :
+    ∀ B : ℕ, ∃ n q : ℕ, B < n ∧ n < q ∧ q.Prime ∧
+      (2^n-1).Powerful ∧ orderOf (2:ZMod q) = n ∧ q^2 ∣ 2^(q-1)-1 := by
+  intro B
+  have hex : ∃ n : ℕ, max B 1 < n ∧ (2^n-1).Powerful := by
+    by_contra! hbad
+    apply h
+    rw [Erdos936.EventuallyNotPowerful,Filter.eventually_atTop]
+    exact ⟨max B 1+1,fun n hn => hbad n (by omega)⟩
+  obtain ⟨n,hn,hpow⟩ := hex
+  obtain ⟨q,hq,hgt,_,ho,_,hW⟩ := exceptional_full_order (by omega : 1<n) hpow
+  exact ⟨n,q,by omega,hgt,hq,hpow,ho,hW⟩
+
 #print axioms norm_lower_nonprimepower
 #print axioms base_two_primitive
 #print axioms divisor_count_primitive_unconditional
 #print axioms high_divisor_external_unconditional
+#print axioms exceptional_full_order
+#print axioms exceptional_order_injection
+#print axioms unbounded_full_order_of_not_eventual
 end Erdos936.PrimitiveGap
