@@ -25,13 +25,13 @@ private theorem eval_norm_product {d : ℕ} (hd : d ≠ 0) (x : ℝ) :
     (Polynomial.eval x (Polynomial.cyclotomic d ℝ))^2 =
       ∏ z ∈ primitiveRoots d ℂ, ‖(x:ℂ)-z‖^2 := by
   have h : ((Polynomial.eval x (Polynomial.cyclotomic d ℝ) : ℝ):ℂ) =
-      ∏ z ∈ primitiveRoots d ℂ, (x:ℂ)-z := by
+      ∏ z ∈ primitiveRoots d ℂ, ((x:ℂ)-z) := by
     rw [← Polynomial.eval_map_apply,Polynomial.map_cyclotomic,
       Polynomial.cyclotomic_eq_prod_X_sub_primitiveRoots (Complex.isPrimitiveRoot_exp d hd),
       Polynomial.eval_prod]
     simp
   have he := congrArg (fun z : ℂ => ‖z‖^2) h
-  simpa [Complex.norm_real,Real.sq_abs,norm_prod,Finset.prod_pow] using he
+  simpa [Complex.norm_real,sq_abs,norm_prod,Finset.prod_pow] using he
 
 private theorem norm_relation (z : ℂ) (hz : ‖z‖ = 1) :
     ‖(2:ℂ)-z‖^2 = 1 + 2*‖(1:ℂ)-z‖^2 := by
@@ -52,6 +52,7 @@ theorem norm_lower_nonprimepower {d : ℕ} (hd : d ≠ 0)
     simpa using h1.symm
   have h2 := eval_norm_product hd 2
   rw [← real_eval_cast] at h2
+  norm_num at h2
   have hle (z : ℂ) (hz : z ∈ primitiveRoots d ℂ) :
       (27:ℝ)*(‖(1:ℂ)-z‖^2)^2 ≤ (‖(2:ℂ)-z‖^2)^3 := by
     have hu := ((mem_primitiveRoots (Nat.pos_of_ne_zero hd)).mp hz).norm'_eq_one hd
@@ -77,24 +78,21 @@ theorem norm_lower_nonprimepower {d : ℕ} (hd : d ≠ 0)
 private theorem square_lt_three_pow {q : ℕ} (hq : 5 ≤ q) :
     q^2 < 3^(q-1) := by
   obtain ⟨k,rfl⟩ : ∃ k : ℕ, q=5+k := ⟨q-5,by omega⟩
+  clear hq
   induction k with
   | zero => decide
   | succ k ih =>
     have he : 5+(k+1)-1 = (5+k-1)+1 := by omega
     rw [he,pow_succ]
     have hstep : (5+(k+1))^2 ≤ 3*(5+k)^2 := by nlinarith
-    exact hstep.trans_lt (by rw [mul_comm]; exact Nat.mul_lt_mul_of_pos_left ih (by decide))
+    exact hstep.trans_lt (by rw [mul_comm]; exact Nat.mul_lt_mul_of_pos_left ih (by decide : 0 < 3))
 
 /-- Complete base-two primitive divisor theorem, with the classical
 exception d=6 and no unproved existence premise. -/
 theorem base_two_primitive : BaseTwoPrimitive := by
   intro d hd hd6
   by_contra! hno
-  have hnone : ∀ q : ℕ, q.Prime → q ∣ C d → q ∣ d := by
-    intro q hq hqc
-    by_contra hnot
-    exact hno q hq hqc hnot
-  obtain ⟨q,hq,hqd,hC,_⟩ := nonprimitive_layer_is_prime hd hnone
+  obtain ⟨q,hq,hqd,hC,_⟩ := nonprimitive_layer_is_prime hd hno
   have hqc : q ∣ C d := by rw [hC]
   have hnp : ∀ {p : ℕ}, p.Prime → ∀ k : ℕ, p^k ≠ d := by
     intro p hp k he
@@ -111,6 +109,7 @@ theorem base_two_primitive : BaseTwoPrimitive := by
     omega
   have hlow := norm_lower_nonprimepower (by omega : d ≠ 0) hnp
   rw [hC] at hlow
+  clear hC
   have hq2 : q ≠ 2 := by
     intro he
     subst q
@@ -132,8 +131,12 @@ theorem base_two_primitive : BaseTwoPrimitive := by
       have h2 := hq.two_le
       interval_cases q <;> norm_num at *
     subst q
-    have ho := order_dvd_pred hq (by decide)
-    have horder : orderOf (2:ZMod 3) = 2 := by decide +kernel
+    have horder : orderOf (2:ZMod 3) = 2 := by
+      have he : (2:ZMod 3)^2 = 1 := by decide
+      have hh := orderOf_dvd_of_pow_eq_one he
+      rcases (Nat.dvd_prime Nat.prime_two).mp hh with h|h
+      · exact False.elim ((by decide : (2:ZMod 3) ≠ 1) (orderOf_eq_one_iff.mp h))
+      · exact h
     have hfac := full_order_factorization hq (by omega : d ≠ 0) hqc
     rw [horder] at hfac
     have hv : 0 < d.factorization 3 := hq.factorization_pos_of_dvd (by omega) hqd
