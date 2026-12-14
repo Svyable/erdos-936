@@ -11,7 +11,8 @@ No conjectural input is used.
 
 namespace Erdos936.FullDivisorPacking
 open Erdos936.CompositePacking
-open Finset Polynomial
+open Finset
+open Polynomial hiding C
 open scoped BigOperators
 
 theorem C_gt_one {d : ℕ} (hd : 1 < d) : 1 < C d := by
@@ -51,14 +52,17 @@ theorem full_order_factorization {q d : ℕ} (hq : q.Prime) (hd : d ≠ 0)
   rw [eval_cast_C,← he] at hz
   have hr : IsRoot (cyclotomic (q^(d.factorization q)*m) (ZMod q)) (2:ZMod q) := hz
   have hp := (isRoot_cyclotomic_prime_pow_mul_iff_of_charP.mp hr)
-  rw [← he,hp.eq_orderOf]
+  exact he.symm.trans (congrArg (fun t => q^(d.factorization q)*t) hp.eq_orderOf)
 
 /-- For a fixed prime and a fixed valuation of the index, there is at
 most one cyclotomic index that can contain it. -/
 theorem full_slot_unique {q a b : ℕ} (hq : q.Prime) (ha : a ≠ 0) (hb : b ≠ 0)
     (hqa : q ∣ C a) (hqb : q ∣ C b)
     (he : a.factorization q = b.factorization q) : a=b := by
-  rw [full_order_factorization hq ha hqa,full_order_factorization hq hb hqb,he]
+  calc
+    a = q^(a.factorization q)*orderOf (2:ZMod q) := full_order_factorization hq ha hqa
+    _ = q^(b.factorization q)*orderOf (2:ZMod q) := by rw [he]
+    _ = b := (full_order_factorization hq hb hqb).symm
 
 theorem order_divides_index {q d : ℕ} (hq : q.Prime) (hd : d ≠ 0)
     (hqc : q ∣ C d) : orderOf (2:ZMod q) ∣ d := by
@@ -211,8 +215,8 @@ theorem least_not_eligible {n : ℕ} (hn : n ≠ 0) (hne : n.primeFactors.Nonemp
   have hp := Nat.prime_of_mem_primeFactors hap
   have h2 : a ≠ 2 := by
     intro h
-    subst a
-    have hz : orderOf (2:ZMod 2) = 0 := by
+    have hz : orderOf (2:ZMod a) = 0 := by
+      rw [h]
       have H : (2:ZMod 2) = 0 := by decide
       rw [H,orderOf_zero]
     omega
@@ -248,8 +252,13 @@ theorem divisor_count_excluding_least {n : ℕ} (hn : 1 < n)
   have hsum : (∑ p ∈ n.primeFactors.erase a,(n.factorization p+1)) +
       (n.factorization a+1) = ∑ p ∈ n.primeFactors,(n.factorization p+1) :=
     Finset.sum_erase_add _ _ ha
-  rw [sum_add_distrib] at hsum
-  simp only [sum_const,nsmul_eq_mul,mul_one] at hsum
+  have htotal : (∑ p ∈ n.primeFactors,(n.factorization p+1)) =
+      (∑ p ∈ n.primeFactors,n.factorization p) + n.primeFactors.card := by
+    rw [sum_add_distrib]
+    simp
+  rw [htotal] at hsum
+  change n.divisors.card-1 + (n.factorization a+1) ≤
+      (∑ p ∈ n.primeFactors,n.factorization p) + n.primeFactors.card + (externalW n).card
   have h := full_divisor_count hn hpow
   omega
 
