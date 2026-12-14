@@ -26,6 +26,7 @@ private theorem eval_norm_product {d : ℕ} (hd : d ≠ 0) (x : ℝ) :
       ∏ z ∈ primitiveRoots d ℂ, ‖(x:ℂ)-z‖^2 := by
   have h : ((Polynomial.eval x (Polynomial.cyclotomic d ℝ) : ℝ):ℂ) =
       ∏ z ∈ primitiveRoots d ℂ, ((x:ℂ)-z) := by
+    change Complex.ofRealHom (Polynomial.eval x (Polynomial.cyclotomic d ℝ)) = _
     rw [← Polynomial.eval_map_apply,Polynomial.map_cyclotomic,
       Polynomial.cyclotomic_eq_prod_X_sub_primitiveRoots (Complex.isPrimitiveRoot_exp d hd),
       Polynomial.eval_prod]
@@ -84,8 +85,11 @@ private theorem square_lt_three_pow {q : ℕ} (hq : 5 ≤ q) :
   | succ k ih =>
     have he : 5+(k+1)-1 = (5+k-1)+1 := by omega
     rw [he,pow_succ]
-    have hstep : (5+(k+1))^2 ≤ 3*(5+k)^2 := by nlinarith
-    exact hstep.trans_lt (by rw [mul_comm]; exact Nat.mul_lt_mul_of_pos_left ih (by decide : 0 < 3))
+    have hstep : (5+(k+1))^2 ≤ 3*(5+k)^2 := by
+      nlinarith [Nat.zero_le k,Nat.zero_le (k^2)]
+    exact hstep.trans_lt (by
+      simpa only [Nat.mul_comm 3 (3^(5+k-1))] using
+        Nat.mul_lt_mul_of_pos_left ih (by decide : 0 < 3))
 
 /-- Complete base-two primitive divisor theorem, with the classical
 exception d=6 and no unproved existence premise. -/
