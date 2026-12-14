@@ -58,7 +58,8 @@ by the exponent support with its least prime removed gives the second.
 
 ## Boundary and verification
 
-C(2)=C(6)=C(18)=3, demonstrating why the two-slot bound from the
+C(2)=C(6)=3 and C(18)=57=3*19, so 3 divides all three layers,
+demonstrating why the two-slot bound from the
 squarefree/prime-power family cannot be used for all indices.
 
 The donor #21 needed a compiler-version repair: the strong induction
