@@ -210,7 +210,12 @@ theorem exceptional_order_injection (S : Finset ℕ)
   have hf (n : ℕ) (hn : n ∈ S) :
       (f n).Prime ∧ n < f n ∧ ¬ f n ∣ n ∧
         orderOf (2:ZMod (f n)) = n ∧ (f n)^2 ∣ C n ∧ (f n)^2 ∣ 2^(f n-1)-1 := by
-    simp only [f,dite_eq_left hn]
+    have he : f n = Classical.choose (H n hn) := by simp only [f,dite_eq_left hn]
+    -- Bundle the dependent order expression as a function of the modulus.
+    let ord (q : ℕ) : ℕ := orderOf (2:ZMod q)
+    change (f n).Prime ∧ n < f n ∧ ¬ f n ∣ n ∧
+      ord (f n) = n ∧ (f n)^2 ∣ C n ∧ (f n)^2 ∣ 2^(f n-1)-1
+    rw [he]
     exact Classical.choose_spec (H n hn)
   have hinj : Set.InjOn f (↑S : Set ℕ) := by
     intro a ha b hb he
