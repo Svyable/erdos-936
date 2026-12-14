@@ -87,9 +87,10 @@ private theorem square_lt_three_pow {q : ℕ} (hq : 5 ≤ q) :
     rw [he,pow_succ]
     have hstep : (5+(k+1))^2 ≤ 3*(5+k)^2 := by
       nlinarith [Nat.zero_le k,Nat.zero_le (k^2)]
-    exact hstep.trans_lt (by
-      simpa only [Nat.mul_comm 3 (3^(5+k-1))] using
-        Nat.mul_lt_mul_of_pos_left ih (by decide : 0 < 3))
+    exact hstep.trans_lt (calc
+      3 * (5+k)^2 < 3 * 3^(5+k-1) :=
+        Nat.mul_lt_mul_of_pos_left ih (by decide : 0 < 3)
+      _ = 3^(5+k-1+1) := by rw [pow_succ, Nat.mul_comm 3])
 
 /-- Complete base-two primitive divisor theorem, with the classical
 exception d=6 and no unproved existence premise. -/
