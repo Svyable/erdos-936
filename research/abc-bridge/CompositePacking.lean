@@ -35,8 +35,8 @@ theorem C_prod {n : ℕ} (hn : n ≠ 0) :
 3 modulo 4, including indices with arbitrarily many prime factors. -/
 theorem squarefree_eval_mod_four (d : ℕ) (hd : 1 < d) (hs : Squarefree d) :
     eval (2 : ZMod 4) (cyclotomic d (ZMod 4)) = 3 := by
-  induction d using Nat.strong_induction_on with
-  | ind d ih =>
+  induction d using Nat.strong_induction_on
+  next d ih =>
     obtain ⟨p,hp,hpd⟩ := Nat.exists_prime_and_dvd (ne_of_gt hd)
     obtain ⟨m,hm⟩ := hpd
     have hs' : Squarefree (p*m) := hm ▸ hs
