@@ -1,0 +1,64 @@
+name: Verify combined cyclotomic packing
+on:
+  pull_request:
+    paths:
+      - 'research/abc-bridge/CompositePacking.lean'
+      - 'research/abc-bridge/audit_composite_packing.py'
+      - 'research/abc-bridge/CubicPacking.lean'
+      - 'research/abc-bridge/CyclotomicCubic*.lean'
+      - 'research/abc-bridge/Dyadic*.lean'
+      - 'research/abc-bridge/LargestPrimeDescent.lean'
+      - 'research/abc-bridge/AbcBridge.lean'
+      - 'research/abc-bridge/audit_cubic_packing.py'
+      - 'research/abc-bridge/audit_dyadic_gap.py'
+      - 'research/abc-bridge/audit_uniform_cubic.py'
+      - '.github/workflows/composite-packing.yml'
+      - 'lean-toolchain'
+      - 'lake-manifest.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - run: lake exe cache get
+      - name: Verify exact checkout, dependency closure, and packing theorem
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          git rev-parse HEAD
+          lean --version
+          base_path="$(lake env printenv LEAN_PATH)"
+          base_path="$(python3 -c 'import os,sys; print(os.pathsep.join(os.path.abspath(p) for p in sys.argv[1].split(os.pathsep) if p))' "$base_path")"
+          for pass in 1 2; do
+            out="$(mktemp -d)"
+            git archive HEAD | tar -x -C "$out"
+            (
+              export LEAN_PATH="$out:$base_path"
+              cd "$out/research/abc-bridge"
+              for f in AbcBridge LargestPrimeDescent DyadicSquareGap DyadicRepunit DyadicPrimeLayer CyclotomicCubic CyclotomicCubicComplete CubicPacking CompositePacking; do
+                echo "CHECK $f"
+                lean -DwarningAsError=true -o "$out/$f.olean" "$f.lean" | tee "$out/$f.audit"
+                echo "EXIT 0 $f"
+              done
+              cat "$out"/Dyadic*.audit > "$out/dyadic.audit"
+              cat "$out"/Cyclotomic*.audit > "$out/cubic.audit"
+              python3 audit_dyadic_gap.py "$out/dyadic.audit"
+              python3 audit_uniform_cubic.py "$out/cubic.audit"
+              python3 audit_cubic_packing.py "$out/CubicPacking.audit"
+              python3 -O audit_cubic_packing.py "$out/CubicPacking.audit"
+              python3 audit_composite_packing.py "$out/CompositePacking.audit"
+              python3 -O audit_composite_packing.py "$out/CompositePacking.audit"
+            )
+          done
