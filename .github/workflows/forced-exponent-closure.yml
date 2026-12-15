@@ -59,6 +59,9 @@ jobs:
               "stationary_is_least", "eventual_iff_large_seeds_escape",
               "simple_witness_forces", "mersenne_prime_forces", "prime_m127",
               "three_chain", "even_chain", "plus_three_control",
+              "same_support_divisor", "supportRad_pos", "supportRad_dvd",
+              "prime_dvd_supportRad", "radical_exponent_powerful", "ray_descends",
+              "eventual_iff_prime_and_rays",
           )
           for decl in names:
               q = "'Erdos936.ForcedExponentClosure." + decl + "'"

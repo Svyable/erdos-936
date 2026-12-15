@@ -300,7 +300,11 @@ theorem simple_witness_forces {n d q : ℕ} (hn : n ≠ 0) (hd : d ≠ 0)
     (hs : ¬ q ^ 2 ∣ 2 ^ d - 1) (hp : (2 ^ n - 1).Powerful) : q ∣ n := by
   by_contra h
   obtain ⟨t, ht⟩ := hdiv
-  have hqt : ¬ q ∣ t := fun htq => h (ht ▸ dvd_mul_of_dvd_right htq d)
+  have hqt : ¬ q ∣ t := by
+    intro htq
+    apply h
+    rw [ht]
+    exact dvd_mul_of_dvd_right htq d
   have hqn : q ∣ 2 ^ n - 1 :=
     hqd.trans (Nat.pow_sub_one_dvd_pow_sub_one 2 (show d ∣ n from ⟨t, ht⟩))
   have hsq := hp q (Nat.mem_primeFactors.mpr ⟨hq, hqn, mersenne_ne_zero hn⟩)
@@ -346,6 +350,135 @@ theorem plus_three_control : (2 ^ (3 : ℕ) + 1).Powerful := by
   subst q
   decide
 
+
+/-- All divisors retaining the same prime support inherit powerfulness.
+In particular one can strip multiplicities off the exponent. -/
+theorem same_support_divisor {n d : ℕ} (hn : n ≠ 0) (hd : d ≠ 0)
+    (hdn : d ∣ n) (hs : ∀ q : ℕ, q.Prime → q ∣ n → q ∣ d)
+    (hp : (2 ^ n - 1).Powerful) : (2 ^ d - 1).Powerful := by
+  apply (powerful_iff_nonWieferich_dvd hd).mpr
+  intro q hq hqd hw
+  exact hs q hq ((powerful_iff_nonWieferich_dvd hn).mp hp q hq
+    (hqd.trans (Nat.pow_sub_one_dvd_pow_sub_one 2 hdn)) hw)
+
+def supportRad (n : ℕ) : ℕ := ∏ q ∈ n.primeFactors, q
+
+theorem supportRad_pos (n : ℕ) : 0 < supportRad n := by
+  unfold supportRad
+  exact Finset.prod_pos fun _ hq => (Nat.prime_of_mem_primeFactors hq).pos
+
+theorem supportRad_dvd {n : ℕ} (hn : n ≠ 0) : supportRad n ∣ n := by
+  unfold supportRad
+  conv_rhs => rw [Nat.prod_primeFactors_pow_factorization hn]
+  apply Finset.prod_dvd_prod_of_dvd
+  intro q hq
+  exact dvd_pow_self q
+    ((Nat.prime_of_mem_primeFactors hq).factorization_pos_of_dvd hn
+      (Nat.dvd_of_mem_primeFactors hq)).ne'
+
+theorem prime_dvd_supportRad {n q : ℕ} (hn : n ≠ 0) (hq : q.Prime)
+    (hqn : q ∣ n) : q ∣ supportRad n :=
+  Finset.dvd_prod_of_mem _ (Nat.mem_primeFactors.mpr ⟨hq, hqn, hn⟩)
+
+theorem radical_exponent_powerful {n : ℕ} (hn : n ≠ 0)
+    (hp : (2 ^ n - 1).Powerful) : (2 ^ supportRad n - 1).Powerful :=
+  same_support_divisor hn (supportRad_pos n).ne' (supportRad_dvd hn)
+    (fun _ hq hqn => prime_dvd_supportRad hn hq hqn) hp
+
+/-- A powerful exponent lies in a downward-closed set of exponent vectors
+once the prime support is fixed. A coordinate ray retains all of that support. -/
+theorem ray_descends {n r p k : ℕ} (hn : n ≠ 0) (hr : r ≠ 0)
+    (hp : p.Prime) (hrn : r ∣ n) (hpk : p ^ k ∣ n)
+    (hs : ∀ q : ℕ, q.Prime → q ∣ n → q ∣ r)
+    (h : (2 ^ n - 1).Powerful) :
+    (2 ^ Nat.lcm r (p ^ k) - 1).Powerful :=
+  same_support_divisor hn (Nat.lcm_ne_zero hr (pow_ne_zero _ hp.ne_zero))
+    (Nat.lcm_dvd hrn hpk)
+    (fun q hq hqn => (hs q hq hqn).trans (Nat.dvd_lcm_left _ _)) h
+
+/-- Exact two-lane criterion for the original eventual conjecture.
+
+Lane one bounds prime-exponent exceptions. Lane two excludes infinite
+one-coordinate rays on a fixed positive support. In the reverse direction
+only r equal to the radical of a powerful exponent is needed. -/
+theorem eventual_iff_prime_and_rays :
+    Erdos936.EventuallyNotPowerful (2 ^ · - 1) ↔
+    (∃ B : ℕ, ∀ p : ℕ, p.Prime → B ≤ p → ¬ (2 ^ p - 1).Powerful) ∧
+    (∀ r p : ℕ, r ≠ 0 → p.Prime → p ∣ r →
+      ∃ k : ℕ, ¬ (2 ^ Nat.lcm r (p ^ k) - 1).Powerful) := by
+  classical
+  rw [Erdos936.EventuallyNotPowerful, Filter.eventually_atTop]
+  constructor
+  · rintro ⟨N, hN⟩
+    refine ⟨⟨N, fun p _ hpN => hN p hpN⟩, ?_⟩
+    intro r p hr hp _
+    have hpow : (2 : ℕ) ^ N ≤ p ^ N := Nat.pow_le_pow_left hp.two_le _
+    have hbig : N ≤ p ^ N := (Nat.lt_two_pow_self (n := N)).le.trans hpow
+    have hpos := Nat.lcm_pos (Nat.pos_of_ne_zero hr) (pow_pos hp.pos N)
+    exact ⟨N, hN _ (hbig.trans (Nat.le_of_dvd hpos (Nat.dvd_lcm_right _ _)))⟩
+  · rintro ⟨⟨B, hB⟩, hRay⟩
+    let badIndex (r p : ℕ) : ℕ :=
+      if h : r ≠ 0 ∧ p.Prime ∧ p ∣ r then
+        Classical.choose (hRay r p h.1 h.2.1 h.2.2) else 0
+    have bad_spec (r p : ℕ) (hr : r ≠ 0) (hp : p.Prime) (hpr : p ∣ r) :
+        ¬ (2 ^ Nat.lcm r (p ^ badIndex r p) - 1).Powerful := by
+      simpa only [badIndex, dite_eq_left (show r ≠ 0 ∧ p.Prime ∧ p ∣ r from ⟨hr, hp, hpr⟩)]
+        using Classical.choose_spec (hRay r p hr hp hpr)
+    let R := primorial B
+    let K := ∑ r ∈ Finset.range (R + 1), ∑ p ∈ Finset.range B, badIndex r p
+    refine ⟨R ^ K + 2, ?_⟩
+    intro n hn hpow
+    have hn0 : n ≠ 0 := by omega
+    obtain ⟨P, hP, hPd, hmax⟩ := LargestPrimeDescent.exists_largest_prime
+      (show 1 < n by omega)
+    have hPB : P < B := by
+      by_contra! hge
+      apply hB P hP hge
+      simpa using LargestPrimeDescent.powerful_at_largest_prime_power
+        (j := 1) hn0 hP (by simpa using hPd) hmax hpow
+    have small (p : ℕ) (hp : p.Prime) (hpn : p ∣ n) : p < B :=
+      (hmax p hp hpn).trans_lt hPB
+    let r := supportRad n
+    have hr : r ≠ 0 := (supportRad_pos n).ne'
+    have hrd : r ∣ n := supportRad_dvd hn0
+    have hrR : r ≤ R := by
+      apply Nat.le_of_dvd (primorial_pos B)
+      dsimp [r, R, supportRad]
+      rw [primorial_eq_prod_primesLE, ← primeFactors_primorial]
+      apply Finset.prod_dvd_prod_of_subset
+      intro q hq
+      obtain ⟨hp, hqn, _⟩ := Nat.mem_primeFactors.mp hq
+      exact Nat.mem_primeFactors.mpr
+        ⟨hp, hp.dvd_primorial_iff.mpr (small q hp hqn).le, primorial_ne_zero B⟩
+    have bound_exponent (p : ℕ) (hp : p.Prime) (hpn : p ∣ n) :
+        n.factorization p ≤ K := by
+      have hpr : p ∣ r := prime_dvd_supportRad hn0 hp hpn
+      have hpB : p ∈ Finset.range B := Finset.mem_range.mpr (small p hp hpn)
+      have hrmem : r ∈ Finset.range (R + 1) := Finset.mem_range.mpr (by omega)
+      have h1 : badIndex r p ≤ ∑ q ∈ Finset.range B, badIndex r q :=
+        Finset.single_le_sum (fun q _ => Nat.zero_le (badIndex r q)) hpB
+      have h2 : (∑ q ∈ Finset.range B, badIndex r q) ≤ K :=
+        Finset.single_le_sum
+          (fun s _ => Nat.zero_le (∑ q ∈ Finset.range B, badIndex s q)) hrmem
+      have hlt : n.factorization p < badIndex r p := by
+        by_contra! hge
+        exact bad_spec r p hr hp hpr
+          (ray_descends hn0 hr hp hrd
+            ((hp.pow_dvd_iff_le_factorization hn0).mpr hge)
+            (fun _ hq hqn => prime_dvd_supportRad hn0 hq hqn) hpow)
+      exact hlt.le.trans (h1.trans h2)
+    have hbound : n ≤ R ^ K := calc
+      n = ∏ p ∈ n.primeFactors, p ^ n.factorization p :=
+        Nat.prod_primeFactors_pow_factorization hn0
+      _ ≤ ∏ p ∈ n.primeFactors, p ^ K := by
+        apply Finset.prod_le_prod
+        intro p hp
+        exact Nat.pow_le_pow_right (Nat.prime_of_mem_primeFactors hp).pos
+          (bound_exponent p (Nat.prime_of_mem_primeFactors hp) (Nat.dvd_of_mem_primeFactors hp))
+      _ = r ^ K := by rw [Finset.prod_pow]; rfl
+      _ ≤ R ^ K := Nat.pow_le_pow_left hrR _
+    omega
+
 end Erdos936.ForcedExponentClosure
 
 #print axioms Erdos936.ForcedExponentClosure.valuation_eq
@@ -372,3 +505,10 @@ end Erdos936.ForcedExponentClosure
 #print axioms Erdos936.ForcedExponentClosure.three_chain
 #print axioms Erdos936.ForcedExponentClosure.even_chain
 #print axioms Erdos936.ForcedExponentClosure.plus_three_control
+#print axioms Erdos936.ForcedExponentClosure.same_support_divisor
+#print axioms Erdos936.ForcedExponentClosure.supportRad_pos
+#print axioms Erdos936.ForcedExponentClosure.supportRad_dvd
+#print axioms Erdos936.ForcedExponentClosure.prime_dvd_supportRad
+#print axioms Erdos936.ForcedExponentClosure.radical_exponent_powerful
+#print axioms Erdos936.ForcedExponentClosure.ray_descends
+#print axioms Erdos936.ForcedExponentClosure.eventual_iff_prime_and_rays
