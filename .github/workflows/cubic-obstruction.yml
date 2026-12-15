@@ -1,0 +1,56 @@
+name: Verify cubic Wieferich obstruction
+on:
+  pull_request:
+    paths:
+      - 'research/abc-bridge/CubicObstruction.lean'
+      - 'research/abc-bridge/LargestPrimeDescent.lean'
+      - 'research/abc-bridge/AbcBridge.lean'
+      - '.github/workflows/cubic-obstruction.yml'
+      - 'lean-toolchain'
+      - 'lake-manifest.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - run: lake exe cache get
+      - name: Check exact head and standard axioms
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          git rev-parse HEAD
+          lean --version
+          base_path="$(lake env printenv LEAN_PATH)"
+          base_path="$(python3 -c 'import os,sys; print(os.pathsep.join(os.path.abspath(p) for p in sys.argv[1].split(os.pathsep) if p))' "$base_path")"
+          d="$(mktemp -d)"
+          export LEAN_PATH="$d:$base_path"
+          cd research/abc-bridge
+          for f in AbcBridge LargestPrimeDescent; do
+            lean -DwarningAsError=true -o "$d/$f.olean" "$f.lean"
+          done
+          lean -DwarningAsError=true CubicObstruction.lean | tee "$d/audit.txt"
+          python3 - "$d/audit.txt" <<'PY'
+          import re,sys
+          from pathlib import Path
+          allowed={"propext","Classical.choice","Quot.sound"}
+          names={"residue_cube","prime_exponent_dvd_pred","odd_exponent_residue_seven","prime_powerful_cubic_witness","powerful_forces_cubic_wieferich","no_exceptions_of_no_cubic_seven","square_boundary"}
+          rows=re.findall(r"^'Erdos936\.CubicObstruction\.(\w+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)$",Path(sys.argv[1]).read_text(),re.M)
+          if len(rows)!=len(names) or {n for n,_ in rows}!=names: raise SystemExit("missing named report")
+          for n,ax in rows:
+              if not {a.strip() for a in ax.split(",") if a.strip()}<=allowed: raise SystemExit(n)
+          for f in ("AbcBridge","LargestPrimeDescent","CubicObstruction"):
+              if re.search(r"\b(sorry|admit|native_decide)\b|(?m:^\s*axiom\s)",Path(f+".lean").read_text()): raise SystemExit(f)
+          print("PASS seven transitive standard-axiom reports; exit 0")
+          PY
