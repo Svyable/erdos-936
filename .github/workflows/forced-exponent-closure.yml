@@ -1,0 +1,73 @@
+name: Verify forced exponent closure
+on:
+  pull_request:
+    paths:
+      - 'research/abc-bridge/**'
+      - '.github/workflows/forced-exponent-closure.yml'
+      - 'lean-toolchain'
+      - 'lake-manifest.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - run: lake exe cache get
+      - name: Independent integer replay
+        run: |
+          python3 research/abc-bridge/replay_forced_closure.py
+          python3 -O research/abc-bridge/replay_forced_closure.py
+      - name: Exact-head Lean and axiom audit
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          echo "Exact head: $(git rev-parse HEAD)"
+          lean --version
+          d="$RUNNER_TEMP/closure-oleans"
+          mkdir -p "$d"
+          base_path="$(lake env printenv LEAN_PATH)"
+          base_path="$(python3 -c 'import os,sys; print(os.pathsep.join(os.path.abspath(p) for p in sys.argv[1].split(os.pathsep) if p))' "$base_path")"
+          cd research/abc-bridge
+          export LEAN_PATH="$d:$base_path"
+          lean -DwarningAsError=true -o "$d/AbcBridge.olean" AbcBridge.lean
+          lean -DwarningAsError=true -o "$d/LargestPrimeDescent.olean" LargestPrimeDescent.lean
+          lean -DwarningAsError=true -o "$d/OrderStrata.olean" OrderStrata.lean
+          lean -DwarningAsError=true ForcedExponentClosure.lean | tee "$d/audit.txt"
+          python3 - "$d/audit.txt" <<'PY'
+          import re, sys
+          from pathlib import Path
+          report = Path(sys.argv[1]).read_text()
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          names = (
+              "valuation_eq", "square_iff_wieferich_or_dvd",
+              "powerful_iff_nonWieferich_dvd", "plus_powerful_iff_nonWieferich_dvd",
+              "step_dvd_iff", "self_dvd_step", "step_ne_zero", "step_mono",
+              "powerful_iff_fixed", "powerful_gcd", "orbit_ne_zero",
+              "seed_dvd_orbit", "orbit_dvd_powerful", "step_double_of_ne",
+              "exponential_escape", "exists_powerful_multiple_iff_stabilizes",
+              "stationary_is_least", "eventual_iff_large_seeds_escape",
+              "simple_witness_forces", "mersenne_prime_forces", "prime_m127",
+              "three_chain", "even_chain", "plus_three_control",
+          )
+          for decl in names:
+              q = "'Erdos936.ForcedExponentClosure." + decl + "'"
+              m = re.search(re.escape(q) + r" depends on axioms: \[([^\]]*)\]", report)
+              if m:
+                  assert set(filter(None, map(str.strip, m.group(1).split(",")))) <= allowed, q
+              else:
+                  assert q + " does not depend on any axioms" in report, q
+          for p in ("AbcBridge.lean", "OrderStrata.lean", "LargestPrimeDescent.lean", "ForcedExponentClosure.lean"):
+              assert not re.search(r"\b(sorry|admit|native_decide)\b|(?m:^\s*axiom\s)", Path(p).read_text()), p
+          print(f"Verified {len(names)} named transitive axiom reports; no forbidden proof tokens; exit 0")
+          PY
