@@ -86,7 +86,7 @@ In the residue class 3 modulo 4 this forces the class 7 modulo 8. -/
 theorem odd_exponent_residue_seven {p q : ℕ} (hq : q.Prime)
     (hpodd : p % 2 = 1) (h3 : q % 4 = 3)
     (hd : q ∣ 2^p-1) : q % 8 = 7 := by
-  letI : Fact q.Prime := ⟨hq⟩
+  let : Fact q.Prime := ⟨hq⟩
   have hq2 : q ≠ 2 := by omega
   have hmod : 1 ≡ 2^p [MOD q] :=
     (Nat.modEq_iff_dvd' Nat.one_le_two_pow).mpr hd
@@ -115,7 +115,7 @@ theorem prime_powerful_cubic_witness {p : ℕ} (hp : p.Prime)
   have hp2 : p ≠ 2 := by
     intro he
     subst p
-    exact (by decide : ¬ (3:ℕ)^2 ∣ 3) (h 3 (by decide))
+    exact (by decide : ¬ (3:ℕ)^2 ∣ 3) (h 3 (Nat.mem_primeFactors.mpr ⟨by decide,by decide,by decide⟩))
   have h7 := odd_exponent_residue_seven hq (hp.mod_two_eq_one_iff_ne_two.mpr hp2) h3 hd
   exact ⟨q,hq,hgt,hpd,h7,hcube,
     hcube.trans (Nat.pow_sub_one_dvd_pow_sub_one 2 hpd)⟩
@@ -146,7 +146,12 @@ theorem no_exceptions_of_no_cubic_seven
 
 /-- The residue assumption matters: 9 is powerful but has no prime cube. -/
 theorem square_boundary : (9:ℕ).Powerful ∧ ¬ (3:ℕ)^3 ∣ 9 := by
-  decide +kernel
+  constructor
+  · intro p h
+    obtain ⟨hp, hd, _⟩ := Nat.mem_primeFactors.mp h
+    have hp3 : p = 3 := (Nat.prime_dvd_prime_iff_eq hp (by decide : Nat.Prime 3)).mp (hp.dvd_of_dvd_pow (show p ∣ 3^2 from hd))
+    subst p; decide
+  · decide
 
 #print axioms residue_cube
 #print axioms prime_exponent_dvd_pred
